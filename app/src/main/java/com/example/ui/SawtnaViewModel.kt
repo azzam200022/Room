@@ -6,11 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.DirectMessage
 import com.example.data.FriendEntry
 import com.example.data.GameRecord
-import com.example.data.GiftOption
 import com.example.data.RoomMessage
 import com.example.data.SawtnaRepository
 import com.example.data.UserProfile
 import com.example.data.VoiceRoom
+import com.example.gifts.ActiveGiftBanner
+import com.example.gifts.GiftDefinition
+import com.example.gifts.GiftQueueManager
+import com.example.gifts.GiftSettingsRepository
+import com.example.gifts.GiftSoundEngine
+import com.example.gifts.GiftUserSettings
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -34,16 +39,10 @@ sealed interface UiState<out T> {
     data class Error(val message: String) : UiState<Nothing>
 }
 
-data class GiftBurstEvent(
-    val id: Long,
-    val gift: GiftOption,
-    val senderName: String,
-    val recipientName: String
-)
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class SawtnaViewModel(
     private val repository: SawtnaRepository,
+    private val giftSettingsRepository: GiftSettingsRepository,
     private val currentUserId: String
 ) : ViewModel() {
 
@@ -59,11 +58,25 @@ class SawtnaViewModel(
     private val _stageEffectActive = MutableStateFlow(false)
     val stageEffectActive: StateFlow<Boolean> = _stageEffectActive.asStateFlow()
 
-    private val _giftBurstEvent = MutableStateFlow<GiftBurstEvent?>(null)
-    val giftBurstEvent: StateFlow<GiftBurstEvent?> = _giftBurstEvent.asStateFlow()
-
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    val giftSettings: StateFlow<GiftUserSettings> =
+        giftSettingsRepository.settingsFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = GiftUserSettings()
+        )
+
+    private val giftSoundEngine = GiftSoundEngine()
+    private val giftQueueManager = GiftQueueManager(
+        scope = viewModelScope,
+        soundEngine = giftSoundEngine,
+        settingsProvider = { giftSettings.value }
+    )
+
+    val activeGiftBanner: StateFlow<ActiveGiftBanner?> = giftQueueManager.activeGift
+    val queuedGiftCount: StateFlow<Int> = giftQueueManager.queuedCount
 
     init {
         viewModelScope.launch {
@@ -101,8 +114,20 @@ class SawtnaViewModel(
         repository.observeGameRecords(currentUserId)
             .toUiState("تعذر تحميل سجل الألعاب")
 
+    init {
+        viewModelScope.launch {
+            activeRoomMessagesState.collect { state ->
+                val messages = (state as? UiState.Success)?.data ?: return@collect
+                giftQueueManager.onRoomMessagesUpdated(_selectedRoomId.value, messages)
+            }
+        }
+    }
+
     fun selectRoom(roomId: String) {
-        _selectedRoomId.value = roomId
+        if (_selectedRoomId.value != roomId) {
+            giftQueueManager.clearRoom()
+            _selectedRoomId.value = roomId
+        }
     }
 
     fun selectFriendForChat(friendId: String?) {
@@ -122,8 +147,16 @@ class SawtnaViewModel(
         _statusBanner.value = null
     }
 
-    fun dismissGiftBurst() {
-        _giftBurstEvent.value = null
+    fun setMuteGiftSfx(muted: Boolean) {
+        viewModelScope.launch {
+            giftSettingsRepository.setMuteSfx(muted)
+        }
+    }
+
+    fun setReduceGiftEffects(reduced: Boolean) {
+        viewModelScope.launch {
+            giftSettingsRepository.setReduceEffects(reduced)
+        }
     }
 
     fun sendRoomChat(roomId: String, text: String) {
@@ -136,25 +169,23 @@ class SawtnaViewModel(
         }
     }
 
-    fun sendGiftInRoom(room: VoiceRoom, gift: GiftOption, recipientName: String) {
+    fun sendGiftInRoom(room: VoiceRoom, gift: GiftDefinition, recipientName: String) {
         val profile = (profileState.value as? UiState.Success)?.data
         val senderName = profile?.displayName ?: "أنت"
         val avatar = profile?.avatarKey ?: "crown_mic"
         val currentCoins = profile?.coins ?: 2500L
-        if (currentCoins < gift.coins) {
+        if (currentCoins < gift.coinsPrice) {
             _statusBanner.value = "رصيد العملات غير كافٍ — يمكنك الحصول على عملات مجانية من ملفك الشخصي"
             return
         }
+        giftQueueManager.onLocalGiftSent(
+            gift = gift,
+            senderName = senderName,
+            senderAvatar = avatar,
+            recipientName = recipientName
+        )
         viewModelScope.launch {
             repository.sendRoomGift(room, senderName, avatar, gift, recipientName, currentCoins)
-                .onSuccess {
-                    _giftBurstEvent.value = GiftBurstEvent(
-                        id = System.currentTimeMillis(),
-                        gift = gift,
-                        senderName = senderName,
-                        recipientName = recipientName
-                    )
-                }
                 .onFailure {
                     _statusBanner.value = it.localizedMessage ?: "تعذر إرسال الهدية"
                 }
@@ -212,7 +243,7 @@ class SawtnaViewModel(
         }
     }
 
-    fun sendDirectMessage(friendId: String, text: String, gift: GiftOption? = null) {
+    fun sendDirectMessage(friendId: String, text: String, gift: GiftDefinition? = null) {
         val profile = (profileState.value as? UiState.Success)?.data
         val senderName = profile?.displayName ?: "أنت"
         viewModelScope.launch {
@@ -265,6 +296,11 @@ class SawtnaViewModel(
                 started = SharingStarted.WhileSubscribed(5000L),
                 initialValue = UiState.Loading
             )
+
+    override fun onCleared() {
+        super.onCleared()
+        giftSoundEngine.release()
+    }
 
     private companion object {
         const val TAG = "SawtnaVM"

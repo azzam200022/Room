@@ -64,8 +64,8 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.DirectMessage
 import com.example.data.FriendEntry
-import com.example.data.GiftOption
-import com.example.data.SawtnaCatalog
+import com.example.gifts.GiftCatalog
+import com.example.gifts.GiftDefinition
 import com.example.ui.UiState
 import com.example.ui.components.UserAvatarBadge
 import com.example.ui.theme.BrightGold
@@ -89,7 +89,7 @@ fun FriendsScreen(
     selectedFriendId: String?,
     directMessagesState: UiState<List<DirectMessage>>,
     onSelectFriendChat: (String?) -> Unit,
-    onSendDirectMessage: (String, String, GiftOption?) -> Unit,
+    onSendDirectMessage: (String, String, GiftDefinition?) -> Unit,
     onAddFriend: (String) -> Unit,
     onAcceptRequest: (String) -> Unit,
     onDeclineRequest: (String) -> Unit,
@@ -365,7 +365,7 @@ fun FriendsScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
                             .clickable {
-                                onSendDirectMessage(activeChatFriend.id, "", SawtnaCatalog.gifts.first())
+                                onSendDirectMessage(activeChatFriend.id, "", GiftCatalog.findByKey("rose"))
                             }
                     ) {
                         Row(

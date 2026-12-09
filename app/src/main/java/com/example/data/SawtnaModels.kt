@@ -106,20 +106,3 @@ data class GameRecord(
     @ServerTimestamp val createdAt: Timestamp? = null
 )
 
-data class GiftOption(
-    val key: String,
-    val title: String,
-    val emoji: String,
-    val coins: Long
-)
-
-object SawtnaCatalog {
-    val gifts = listOf(
-        GiftOption("rose", "وردة", "🌹", 25L),
-        GiftOption("heart", "قلب متوهج", "💜", 50L),
-        GiftOption("crown", "تاج ملكي", "👑", 150L),
-        GiftOption("diamond", "ألماسة", "💎", 300L),
-        GiftOption("trophy", "كأس البطولة", "🏆", 500L),
-        GiftOption("rocket", "صاروخ الحماس", "🚀", 1000L)
-    )
-}

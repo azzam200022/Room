@@ -6,10 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEmotions
@@ -52,6 +50,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +58,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -72,7 +73,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -86,12 +86,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.FriendEntry
-import com.example.data.GiftOption
 import com.example.data.RoomMessage
-import com.example.data.SawtnaCatalog
 import com.example.data.UserProfile
 import com.example.data.VoiceRoom
-import com.example.ui.GiftBurstEvent
+import com.example.gifts.ActiveGiftBanner
+import com.example.gifts.GiftCatalog
+import com.example.gifts.GiftDefinition
+import com.example.gifts.GiftOverlayLayer
+import com.example.gifts.GiftTier
+import com.example.gifts.GiftUserSettings
 import com.example.ui.UiState
 import com.example.ui.components.SawtnaCrownMicEmblem
 import com.example.ui.components.UserAvatarBadge
@@ -110,7 +113,6 @@ import com.example.ui.theme.RoseSupportStart
 import com.example.ui.theme.RoyalGold
 import com.example.ui.theme.TextPrimaryWhite
 import com.example.ui.theme.TextSecondaryLavender
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,17 +124,20 @@ fun VoiceRoomScreen(
     profileState: UiState<UserProfile?>,
     localMicMuted: Boolean,
     stageEffectActive: Boolean,
-    giftBurstEvent: GiftBurstEvent?,
+    activeGiftBanner: ActiveGiftBanner?,
+    queuedGiftCount: Int,
+    giftSettings: GiftUserSettings,
     onBack: () -> Unit,
     onSelectRoom: (String) -> Unit,
     onToggleMic: () -> Unit,
     onToggleSeat: (VoiceRoom, Int) -> Unit,
     onSendMessage: (String, String) -> Unit,
-    onSendGift: (VoiceRoom, GiftOption, String) -> Unit,
+    onSendGift: (VoiceRoom, GiftDefinition, String) -> Unit,
+    onToggleMuteSfx: (Boolean) -> Unit,
+    onToggleReduceEffects: (Boolean) -> Unit,
     onTriggerEffects: () -> Unit,
     onInviteFriendToRoom: (FriendEntry, VoiceRoom) -> Unit,
-    onCreateRoom: (String, String) -> Unit,
-    onDismissGiftBurst: () -> Unit
+    onCreateRoom: (String, String) -> Unit
 ) {
     val rooms = (roomsState as? UiState.Success)?.data.orEmpty()
     val activeRoom = rooms.firstOrNull { it.id == selectedRoomId } ?: rooms.firstOrNull()
@@ -154,13 +159,6 @@ fun VoiceRoomScreen(
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
-        }
-    }
-
-    LaunchedEffect(giftBurstEvent?.id) {
-        if (giftBurstEvent != null) {
-            delay(3200L)
-            onDismissGiftBurst()
         }
     }
 
@@ -294,6 +292,26 @@ fun VoiceRoomScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
+                            }
+                            IconButton(
+                                onClick = { onToggleMuteSfx(!giftSettings.muteSfx) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("room_mute_sfx_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (giftSettings.muteSfx) {
+                                        Icons.AutoMirrored.Filled.VolumeOff
+                                    } else {
+                                        Icons.AutoMirrored.Filled.VolumeUp
+                                    },
+                                    contentDescription = if (giftSettings.muteSfx) {
+                                        "تفعيل صوت الهدايا"
+                                    } else {
+                                        "كتم صوت الهدايا"
+                                    },
+                                    tint = if (giftSettings.muteSfx) TextSecondaryLavender else BrightGold
+                                )
                             }
                             IconButton(
                                 onClick = { showRoomSwitcher = true },
@@ -487,18 +505,6 @@ fun VoiceRoomScreen(
                         }
                     }
                 }
-
-                // Floating 3D Gift Animation Overlay when a gift is sent!
-                this@Column.AnimatedVisibility(
-                    visible = giftBurstEvent != null,
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                    modifier = Modifier.align(Alignment.CenterStart)
-                ) {
-                    giftBurstEvent?.let { burst ->
-                        GiftBurstOverlay(burst = burst)
-                    }
-                }
             }
 
             // 4. Quick Emoji Strip (if opened)
@@ -548,7 +554,7 @@ fun VoiceRoomScreen(
                         tint = GlowingMagenta,
                         onClick = {
                             activeRoom?.let { room ->
-                                onSendGift(room, SawtnaCatalog.gifts.first(), room.hostName)
+                                onSendGift(room, GiftCatalog.findByKey("rose"), room.hostName)
                             }
                         },
                         modifier = Modifier.testTag("room_support_button")
@@ -635,6 +641,14 @@ fun VoiceRoomScreen(
                 }
             }
         }
+
+        // Transparent Touch-Pass-Through Gift Overlay Layer rendered above the Voice Room
+        GiftOverlayLayer(
+            activeGift = activeGiftBanner,
+            queuedCount = queuedGiftCount,
+            settings = giftSettings,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 
     // Gift Picker Bottom Sheet
@@ -648,7 +662,7 @@ fun VoiceRoomScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -666,6 +680,12 @@ fun VoiceRoomScreen(
                         color = TextSecondaryLavender
                     )
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "اضغط على «دعم» للإرسال السريع وتكوين عدّاد x2, x3, x10",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondaryLavender.copy(alpha = 0.85f)
+                )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "اختر المستلم:",
@@ -692,20 +712,26 @@ fun VoiceRoomScreen(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SawtnaCatalog.gifts.chunked(3).forEach { rowItems ->
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GiftCatalog.definitions.chunked(4).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowItems.forEach { gift ->
+                                val isVip = gift.tier == GiftTier.VIP
+                                val accent = Color(gift.accentColorHex)
                                 Surface(
-                                    color = CardVioletSurface,
+                                    color = if (isVip) Color(0xFF28144D) else CardVioletSurface,
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .border(1.dp, CardBorderViolet, RoundedCornerShape(16.dp))
+                                        .border(
+                                            width = if (isVip) 1.4.dp else 1.dp,
+                                            color = if (isVip) BrightGold.copy(alpha = 0.8f) else CardBorderViolet,
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
                                         .clip(RoundedCornerShape(16.dp))
                                         .clickable {
                                             onSendGift(activeRoom, gift, selectedRecipient)
@@ -714,28 +740,101 @@ fun VoiceRoomScreen(
                                         .testTag("gift_option_${gift.key}")
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(12.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Text(gift.emoji, fontSize = 30.sp)
+                                        Surface(
+                                            color = if (isVip) RoyalGold else accent.copy(alpha = 0.25f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isVip) "VIP" else "سريعة",
+                                                color = if (isVip) DeepSpaceVoid else TextPrimaryWhite,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(4.dp))
+                                        Text(gift.emoji, fontSize = 26.sp)
+                                        Spacer(modifier = Modifier.height(3.dp))
                                         Text(
-                                            text = gift.title,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = TextPrimaryWhite
+                                            text = gift.name,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextPrimaryWhite,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${gift.coins} 🪙",
+                                            text = "${gift.coinsPrice} 🪙",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = BrightGold
+                                            color = BrightGold,
+                                            fontSize = 11.sp
                                         )
                                     }
                                 }
                             }
+                            repeat(4 - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = CardBorderViolet.copy(alpha = 0.45f))
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "كتم الصوت",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimaryWhite
+                        )
+                        Switch(
+                            checked = giftSettings.muteSfx,
+                            onCheckedChange = onToggleMuteSfx,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = DeepSpaceVoid,
+                                checkedTrackColor = RoyalGold
+                            ),
+                            modifier = Modifier.testTag("sheet_mute_sfx_switch")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "تقليل المؤثرات",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimaryWhite
+                        )
+                        Switch(
+                            checked = giftSettings.reduceEffects,
+                            onCheckedChange = onToggleReduceEffects,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = DeepSpaceVoid,
+                                checkedTrackColor = RoyalGold
+                            ),
+                            modifier = Modifier.testTag("sheet_reduce_effects_switch")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(18.dp))
             }
         }
     }
@@ -1056,51 +1155,6 @@ private fun RoomActionChip(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextPrimaryWhite,
                 fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-private fun GiftBurstOverlay(burst: GiftBurstEvent) {
-    val pulse = rememberInfiniteTransition(label = "giftPulse")
-    val scale by pulse.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
-        label = "giftScale"
-    )
-    Surface(
-        color = Color(0xEE180A36),
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier
-            .padding(8.dp)
-            .scale(scale)
-            .border(1.5.dp, BrightGold, RoundedCornerShape(22.dp))
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_gift_box_1796838343140),
-                contentDescription = burst.gift.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(74.dp)
-                    .clip(RoundedCornerShape(16.dp))
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "${burst.gift.emoji} ${burst.gift.title}",
-                color = BrightGold,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = "${burst.senderName} ⬅ ${burst.recipientName}",
-                color = TextPrimaryWhite,
-                style = MaterialTheme.typography.labelSmall
             )
         }
     }

@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
+import com.example.gifts.GiftDefinition
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -381,7 +382,7 @@ class SawtnaRepository(
         room: VoiceRoom,
         senderName: String,
         senderAvatar: String,
-        gift: GiftOption,
+        gift: GiftDefinition,
         recipientName: String,
         currentCoins: Long
     ): Result<Unit> {
@@ -397,11 +398,11 @@ class SawtnaRepository(
                 "senderAvatar" to senderAvatar,
                 "senderCrown" to true,
                 "messageType" to "gift",
-                "text" to "أرسل ${gift.title} لـ $recipientName",
+                "text" to "أرسل ${gift.name} لـ $recipientName",
                 "giftKey" to gift.key,
-                "giftTitle" to gift.title,
+                "giftTitle" to gift.name,
                 "giftRecipient" to recipientName.take(36),
-                "giftCoins" to gift.coins,
+                "giftCoins" to gift.coinsPrice,
                 "createdAt" to FieldValue.serverTimestamp()
             )
             msgRef.set(giftPayload).await()
@@ -410,19 +411,19 @@ class SawtnaRepository(
             db.collection("rooms").document(room.id).update(
                 mapOf(
                     "lastGiftSender" to senderName.take(36),
-                    "lastGiftName" to gift.title,
+                    "lastGiftName" to gift.name,
                     "lastGiftReceiver" to recipientName.take(36),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
 
-            // Update user stats (coins, giftsSent, bonus points)
-            val newCoins = (currentCoins - gift.coins).coerceAtLeast(0L)
+            // Update user stats (coins, giftsSent, gift pointsValue)
+            val newCoins = (currentCoins - gift.coinsPrice).coerceAtLeast(0L)
             db.collection("users").document(uid).update(
                 mapOf(
                     "coins" to newCoins,
                     "giftsSent" to FieldValue.increment(1L),
-                    "points" to FieldValue.increment(gift.coins / 2),
+                    "points" to FieldValue.increment(gift.pointsValue),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -582,7 +583,7 @@ class SawtnaRepository(
         friendId: String,
         senderName: String,
         text: String,
-        gift: GiftOption? = null
+        gift: GiftDefinition? = null
     ): Result<Unit> {
         val cleanText = text.trim().take(480)
         if (cleanText.isEmpty() && gift == null) {
@@ -596,9 +597,9 @@ class SawtnaRepository(
                 "senderId" to uid,
                 "senderName" to senderName.take(36).ifBlank { "أنت" },
                 "fromSelf" to true,
-                "text" to (cleanText.ifBlank { "أرسل لك هدية ${gift?.title ?: ""}" }),
+                "text" to (cleanText.ifBlank { "أرسل لك هدية ${gift?.name ?: ""}" }),
                 "giftKey" to gift?.key,
-                "giftLabel" to gift?.title,
+                "giftLabel" to gift?.name,
                 "createdAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
             msgRef.set(payload).await()

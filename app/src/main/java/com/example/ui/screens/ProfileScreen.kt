@@ -38,6 +38,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.UserProfile
+import com.example.gifts.GiftUserSettings
 import com.example.ui.UiState
 import com.example.ui.components.SawtnaCrownMicEmblem
 import com.example.ui.components.VerifiedBadgeIcon
@@ -76,6 +79,9 @@ import java.util.Locale
 @Composable
 fun ProfileScreen(
     profileState: UiState<UserProfile?>,
+    giftSettings: GiftUserSettings,
+    onToggleMuteSfx: (Boolean) -> Unit,
+    onToggleReduceEffects: (Boolean) -> Unit,
     onUpdateDisplayName: (String) -> Unit,
     onClaimDailyCoins: () -> Unit,
     onSignOut: () -> Unit,
@@ -267,22 +273,86 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
             containerColor = DeepVioletSurface,
-            title = { Text("تعديل اسم الحساب", color = TextPrimaryWhite) },
+            title = { Text("الإعدادات والحساب", color = TextPrimaryWhite) },
             text = {
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    label = { Text("الاسم الظاهر") },
-                    singleLine = true
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("الاسم الظاهر") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    HorizontalDivider(color = CardBorderViolet.copy(alpha = 0.45f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "كتم صوت الهدايا",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimaryWhite
+                            )
+                            Text(
+                                text = "إيقاف المؤثرات الصوتية عند عرض الهدايا",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondaryLavender
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = giftSettings.muteSfx,
+                            onCheckedChange = onToggleMuteSfx,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = DeepSpaceVoid,
+                                checkedTrackColor = RoyalGold
+                            ),
+                            modifier = Modifier.testTag("profile_mute_sfx_switch")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "تقليل مؤثرات الهدايا",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimaryWhite
+                            )
+                            Text(
+                                text = "تخفيف الإضاءة والحركات السينمائية داخل الغرفة",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondaryLavender
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = giftSettings.reduceEffects,
+                            onCheckedChange = onToggleReduceEffects,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = DeepSpaceVoid,
+                                checkedTrackColor = RoyalGold
+                            ),
+                            modifier = Modifier.testTag("profile_reduce_effects_switch")
+                        )
+                    }
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (newName.isNotBlank()) {
+                        if (newName.isNotBlank() && newName != profile?.displayName) {
                             onUpdateDisplayName(newName)
-                            showEditDialog = false
                         }
+                        showEditDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = DeepSpaceVoid)
                 ) {
@@ -291,7 +361,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showEditDialog = false }) {
-                    Text("إلغاء", color = TextSecondaryLavender)
+                    Text("إغلاق", color = TextSecondaryLavender)
                 }
             }
         )

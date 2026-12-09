@@ -60,6 +60,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.auth.signOutUser
 import com.example.data.SawtnaRepository
+import com.example.gifts.GiftSettingsRepository
 import com.example.ui.SawtnaViewModel
 import com.example.ui.components.SawtnaBackdrop
 import com.example.ui.components.SawtnaBottomNavBar
@@ -138,7 +139,11 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                 }
                 val databaseId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
-                SawtnaViewModel(SawtnaRepository(db), currentUserId)
+                SawtnaViewModel(
+                    repository = SawtnaRepository(db),
+                    giftSettingsRepository = GiftSettingsRepository(app),
+                    currentUserId = currentUserId
+                )
             }
         }
     )
@@ -153,7 +158,9 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
     val gameRecordsState by viewModel.gameRecordsState.collectAsStateWithLifecycle()
     val localMicMuted by viewModel.localMicMuted.collectAsStateWithLifecycle()
     val stageEffectActive by viewModel.stageEffectActive.collectAsStateWithLifecycle()
-    val giftBurstEvent by viewModel.giftBurstEvent.collectAsStateWithLifecycle()
+    val giftSettings by viewModel.giftSettings.collectAsStateWithLifecycle()
+    val activeGiftBanner by viewModel.activeGiftBanner.collectAsStateWithLifecycle()
+    val queuedGiftCount by viewModel.queuedGiftCount.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
@@ -274,7 +281,9 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                                     profileState = profileState,
                                     localMicMuted = localMicMuted,
                                     stageEffectActive = stageEffectActive,
-                                    giftBurstEvent = giftBurstEvent,
+                                    activeGiftBanner = activeGiftBanner,
+                                    queuedGiftCount = queuedGiftCount,
+                                    giftSettings = giftSettings,
                                     onBack = { navigateToTab(SawtnaTab.HOME.route) },
                                     onSelectRoom = { viewModel.selectRoom(it) },
                                     onToggleMic = { viewModel.toggleLocalMic() },
@@ -283,6 +292,8 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                                     onSendGift = { room, gift, recipient ->
                                         viewModel.sendGiftInRoom(room, gift, recipient)
                                     },
+                                    onToggleMuteSfx = { viewModel.setMuteGiftSfx(it) },
+                                    onToggleReduceEffects = { viewModel.setReduceGiftEffects(it) },
                                     onTriggerEffects = { viewModel.triggerStageEffects() },
                                     onInviteFriendToRoom = { friend, room ->
                                         viewModel.sendDirectMessage(
@@ -293,8 +304,7 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                                     },
                                     onCreateRoom = { title, subtitle ->
                                         viewModel.createRoom(title, subtitle) { }
-                                    },
-                                    onDismissGiftBurst = { viewModel.dismissGiftBurst() }
+                                    }
                                 )
                             }
 
@@ -329,6 +339,9 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                             composable(SawtnaTab.PROFILE.route) {
                                 ProfileScreen(
                                     profileState = profileState,
+                                    giftSettings = giftSettings,
+                                    onToggleMuteSfx = { viewModel.setMuteGiftSfx(it) },
+                                    onToggleReduceEffects = { viewModel.setReduceGiftEffects(it) },
                                     onUpdateDisplayName = { viewModel.updateDisplayName(it) },
                                     onClaimDailyCoins = { viewModel.claimDailyCoins() },
                                     onSignOut = {

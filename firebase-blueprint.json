@@ -1,0 +1,411 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user social and gaming profile for Sawtna.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name in Arabic or Latin script."
+        },
+        "shortId": {
+          "type": "string",
+          "description": "Short numeric display ID shown on profile."
+        },
+        "avatarKey": {
+          "type": "string",
+          "description": "Selected avatar asset key."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the user displays the verified badge."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Total user points."
+        },
+        "trophies": {
+          "type": "integer",
+          "description": "Total tournament trophies won."
+        },
+        "giftsReceived": {
+          "type": "integer",
+          "description": "Total gifts received."
+        },
+        "giftsSent": {
+          "type": "integer",
+          "description": "Total gifts sent."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Virtual gift coins balance."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "shortId",
+        "avatarKey",
+        "verified",
+        "points",
+        "trophies",
+        "giftsReceived",
+        "giftsSent",
+        "coins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Friend or pending friend request scoped under a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "friendUid": {
+          "type": "string",
+          "description": "Identifier of the friend."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Friend display name."
+        },
+        "avatarKey": {
+          "type": "string",
+          "description": "Avatar key for friend."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["friend", "request_incoming", "request_outgoing"],
+          "description": "Friendship status."
+        },
+        "presence": {
+          "type": "string",
+          "enum": ["online", "recent"],
+          "description": "Online presence state."
+        },
+        "lastSeenLabel": {
+          "type": "string",
+          "description": "Localized last seen status text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when friend entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "friendUid",
+        "displayName",
+        "avatarKey",
+        "status",
+        "presence",
+        "lastSeenLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private 1-on-1 chat message between user and friend.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "description": "UID of the sender or friend."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the message sender."
+        },
+        "fromSelf": {
+          "type": "boolean",
+          "description": "True if sent by the authenticated user."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message body."
+        },
+        "giftKey": {
+          "type": "string",
+          "description": "Optional gift identifier."
+        },
+        "giftLabel": {
+          "type": "string",
+          "description": "Optional gift display label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation."
+        }
+      },
+      "required": [
+        "senderId",
+        "senderName",
+        "fromSelf",
+        "text",
+        "createdAt"
+      ]
+    },
+    "VoiceRoom": {
+      "title": "VoiceRoom",
+      "description": "Live voice and chat room with speaker seats and gift activity.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "description": "UID of the room host."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host."
+        },
+        "title": {
+          "type": "string",
+          "description": "Room title."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Room welcome subtitle."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"],
+          "description": "Room visibility scope."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the room is verified."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Room level."
+        },
+        "listenersCount": {
+          "type": "integer",
+          "description": "Current listener count."
+        },
+        "viewsCount": {
+          "type": "integer",
+          "description": "Room views counter."
+        },
+        "hostMicMuted": {
+          "type": "boolean",
+          "description": "Whether the host microphone is muted."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of joined participant UIDs."
+        },
+        "seatNames": {
+          "type": "array",
+          "description": "Bounded list of speaker seat names."
+        },
+        "lastGiftSender": {
+          "type": "string",
+          "description": "Most recent gift sender name."
+        },
+        "lastGiftName": {
+          "type": "string",
+          "description": "Most recent gift name."
+        },
+        "lastGiftReceiver": {
+          "type": "string",
+          "description": "Most recent gift recipient name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "hostId",
+        "hostName",
+        "title",
+        "subtitle",
+        "visibility",
+        "verified",
+        "level",
+        "listenersCount",
+        "viewsCount",
+        "hostMicMuted",
+        "memberUids",
+        "seatNames",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Live chat or gift event inside a voice room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "Parent room ID."
+        },
+        "roomVisibility": {
+          "type": "string",
+          "enum": ["public", "private"],
+          "description": "Denormalized visibility of the parent room."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "UID of the sender."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Sender display name."
+        },
+        "senderAvatar": {
+          "type": "string",
+          "description": "Sender avatar key."
+        },
+        "senderCrown": {
+          "type": "boolean",
+          "description": "Whether sender has crown badge."
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["chat", "gift", "system"],
+          "description": "Type of room feed entry."
+        },
+        "text": {
+          "type": "string",
+          "description": "Chat message or gift description."
+        },
+        "giftKey": {
+          "type": "string",
+          "description": "Optional gift type key."
+        },
+        "giftTitle": {
+          "type": "string",
+          "description": "Optional gift Arabic display title."
+        },
+        "giftRecipient": {
+          "type": "string",
+          "description": "Optional gift recipient name."
+        },
+        "giftCoins": {
+          "type": "integer",
+          "description": "Optional coin value of sent gift."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation."
+        }
+      },
+      "required": [
+        "roomId",
+        "roomVisibility",
+        "senderId",
+        "senderName",
+        "senderAvatar",
+        "senderCrown",
+        "messageType",
+        "text",
+        "createdAt"
+      ]
+    },
+    "GameRecord": {
+      "title": "GameRecord",
+      "description": "Recorded mini-game match result for user points and trophies.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "gameType": {
+          "type": "string",
+          "enum": ["dice", "ludo", "chess", "tarneeb"],
+          "description": "Played game identifier."
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"],
+          "description": "Outcome of the match."
+        },
+        "pointsEarned": {
+          "type": "integer",
+          "description": "Points awarded."
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Opponent name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of match completion."
+        }
+      },
+      "required": [
+        "userId",
+        "gameType",
+        "result",
+        "pointsEarned",
+        "opponentName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only Sawtna user profile and wallet/stats."
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "User-scoped friends and friend requests."
+    },
+    "/users/{userId}/friends/{friendId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "User-scoped direct messages with a friend."
+    },
+    "/users/{userId}/gameRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/GameRecord" },
+      "description": "User-scoped mini-game match history and points."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/VoiceRoom" },
+      "description": "Live voice and chat rooms."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Live chat messages and gifts inside a voice room."
+    }
+  }
+}

@@ -19,7 +19,7 @@ data class UserProfile(
     val trophies: Long = 12L,
     val giftsReceived: Long = 125L,
     val giftsSent: Long = 18L,
-    val coins: Long = 2500L,
+    val coins: Long = 5000L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

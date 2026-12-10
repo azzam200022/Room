@@ -62,6 +62,14 @@ class GiftSoundEngine : GiftSoundPlayer {
                         gain = gain * 1.1
                     )
                     GiftSoundType.ROCKET_BOOM -> synthesizeRocketFanfare(gain = gain * 1.15)
+                    GiftSoundType.ENGINE_REV -> synthesizeEngineRev(gain = gain * 1.15)
+                    GiftSoundType.LION_ROAR -> synthesizeLionRoar(gain = gain * 1.2)
+                    GiftSoundType.JET_FLYBY -> synthesizeJetFlyby(gain = gain * 1.15)
+                    GiftSoundType.PALACE_CHORD -> synthesizeArpeggio(
+                        freqs = doubleArrayOf(261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5),
+                        noteMs = 110,
+                        gain = gain * 1.15
+                    )
                 }
                 playPcmSamples(samples)
             } catch (e: Exception) {
@@ -132,6 +140,59 @@ class GiftSoundEngine : GiftSoundPlayer {
             val sweep = sin(2.0 * PI * sweepFreq * t) * 0.5
             val chord = (sin(2.0 * PI * 523.25 * t) + sin(2.0 * PI * 783.99 * t) + sin(2.0 * PI * 1046.5 * t)) * 0.22
             val mixed = (sweep + chord) * env * gain
+            buffer[i] = (mixed.coerceIn(-0.98, 0.98) * 32767.0).toInt().toShort()
+        }
+        return buffer
+    }
+
+    private fun synthesizeEngineRev(gain: Double): ShortArray {
+        val sampleRate = SAMPLE_RATE
+        val total = (sampleRate * 820) / 1000
+        val buffer = ShortArray(total)
+        var phase = 0.0
+        for (i in 0 until total) {
+            val t = i.toDouble() / sampleRate
+            val revCurve = if (t < 0.45) 95.0 + (t / 0.45) * 210.0 else 305.0 - ((t - 0.45) / 0.37) * 110.0
+            phase += 2.0 * PI * revCurve / sampleRate
+            val env = exp(-t * 1.9) * (1.0 - exp(-t * 45.0))
+            val growl = sin(phase) * 0.52 + sin(phase * 2.0) * 0.32 + sin(phase * 3.0) * 0.16
+            val chime = if (t > 0.38) sin(2.0 * PI * 880.0 * t) * exp(-(t - 0.38) * 8.0) * 0.28 else 0.0
+            val mixed = (growl * env + chime) * gain
+            buffer[i] = (mixed.coerceIn(-0.98, 0.98) * 32767.0).toInt().toShort()
+        }
+        return buffer
+    }
+
+    private fun synthesizeLionRoar(gain: Double): ShortArray {
+        val sampleRate = SAMPLE_RATE
+        val total = (sampleRate * 900) / 1000
+        val buffer = ShortArray(total)
+        var phase = 0.0
+        for (i in 0 until total) {
+            val t = i.toDouble() / sampleRate
+            val f = 140.0 - (t / 0.9) * 65.0
+            phase += 2.0 * PI * f / sampleRate
+            val env = exp(-t * 2.2) * (1.0 - exp(-t * 35.0))
+            val rumble = sin(phase) * 0.55 + sin(phase * 1.5) * 0.25 + sin(phase * 2.7) * 0.20
+            val brass = (sin(2.0 * PI * 261.63 * t) + sin(2.0 * PI * 392.0 * t)) * exp(-t * 3.5) * 0.25
+            val mixed = (rumble * env + brass) * gain
+            buffer[i] = (mixed.coerceIn(-0.98, 0.98) * 32767.0).toInt().toShort()
+        }
+        return buffer
+    }
+
+    private fun synthesizeJetFlyby(gain: Double): ShortArray {
+        val sampleRate = SAMPLE_RATE
+        val total = (sampleRate * 860) / 1000
+        val buffer = ShortArray(total)
+        var phase = 0.0
+        for (i in 0 until total) {
+            val t = i.toDouble() / sampleRate
+            val doppler = 480.0 - (t / 0.86) * 290.0
+            phase += 2.0 * PI * doppler / sampleRate
+            val env = sin(PI * (t / 0.86).coerceIn(0.0, 1.0))
+            val shimmer = (sin(2.0 * PI * 1046.5 * t) + sin(2.0 * PI * 1318.5 * t)) * 0.22 * exp(-t * 2.4)
+            val mixed = (sin(phase) * 0.45 * env + shimmer) * gain
             buffer[i] = (mixed.coerceIn(-0.98, 0.98) * 32767.0).toInt().toShort()
         }
         return buffer

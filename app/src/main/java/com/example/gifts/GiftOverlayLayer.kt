@@ -284,9 +284,34 @@ private fun VipFullScreenGiftShowcase(
         label = "vipPulse"
     )
 
-    val rocketOffsetY = if (!reduceEffects && banner.gift.animationType == GiftAnimationType.ROCKET_CINEMA) {
-        ((1f - entranceProgress.value) * 140f).roundToInt()
-    } else 0
+    val cinemaOffsetX = when {
+        reduceEffects -> 0
+        banner.gift.animationType == GiftAnimationType.CAR_DRIVE_IN ->
+            ((1f - entranceProgress.value) * 320f).roundToInt()
+        banner.gift.animationType == GiftAnimationType.LAMBO_NITRO_DRIFT ->
+            (-((1f - entranceProgress.value) * 340f)).roundToInt()
+        banner.gift.animationType == GiftAnimationType.JET_FLYOVER ->
+            (-((1f - entranceProgress.value) * 260f)).roundToInt()
+        else -> 0
+    }
+
+    val cinemaOffsetY = when {
+        reduceEffects -> 0
+        banner.gift.animationType == GiftAnimationType.ROCKET_CINEMA ->
+            ((1f - entranceProgress.value) * 140f).roundToInt()
+        banner.gift.animationType == GiftAnimationType.JET_FLYOVER ->
+            ((1f - entranceProgress.value) * 180f).roundToInt()
+        banner.gift.animationType == GiftAnimationType.PALACE_ROYAL_REVEAL ->
+            ((1f - entranceProgress.value) * 110f).roundToInt()
+        else -> 0
+    }
+
+    val lionScaleBoost = if (!reduceEffects && banner.gift.animationType == GiftAnimationType.LION_ROAR_STAGE) {
+        0.82f + (entranceProgress.value * 0.24f)
+    } else 1f
+
+    val heroArtworkRes = banner.gift.artworkRes ?: R.drawable.img_gift_box_1796838343140
+    val hasCustomArtwork = banner.gift.artworkRes != null
 
     Box(
         modifier = Modifier
@@ -412,7 +437,7 @@ private fun VipFullScreenGiftShowcase(
                     .border(1.2.dp, BrightGold.copy(alpha = 0.85f), RoundedCornerShape(20.dp))
             ) {
                 Text(
-                    text = "✨ هدية VIP كبرى تملأ الغرفة ✨",
+                    text = if (hasCustomArtwork) "✨ دخول أسطوري VIP يملأ الغرفة ✨" else "✨ هدية VIP كبرى تملأ الغرفة ✨",
                     color = BrightGold,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 13.sp,
@@ -424,42 +449,43 @@ private fun VipFullScreenGiftShowcase(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .offset { IntOffset(0, rocketOffsetY) }
-                    .padding(top = 48.dp)
+                    .offset { IntOffset(cinemaOffsetX, cinemaOffsetY) }
+                    .scale(lionScaleBoost)
+                    .padding(top = 40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(
                         modifier = Modifier
-                            .size(196.dp)
+                            .size(if (hasCustomArtwork) 244.dp else 196.dp)
                             .scale(if (reduceEffects) 1f else pulse)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
                                     listOf(
-                                        accent.copy(alpha = 0.42f),
-                                        BrightGold.copy(alpha = 0.16f),
+                                        accent.copy(alpha = 0.45f),
+                                        BrightGold.copy(alpha = 0.20f),
                                         Color.Transparent
                                     )
                                 )
                             )
                     )
                     Image(
-                        painter = painterResource(id = R.drawable.img_gift_box_1796838343140),
+                        painter = painterResource(id = heroArtworkRes),
                         contentDescription = banner.gift.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(146.dp)
+                            .size(if (hasCustomArtwork) 204.dp else 146.dp)
                             .scale(if (reduceEffects) 1f else pulse)
-                            .alpha(0.92f)
-                            .clip(RoundedCornerShape(32.dp))
-                            .border(2.dp, Brush.linearGradient(listOf(BrightGold, accent)), RoundedCornerShape(32.dp))
+                            .alpha(if (hasCustomArtwork) 0.90f else 0.92f)
+                            .clip(RoundedCornerShape(if (hasCustomArtwork) 36.dp else 32.dp))
+                            .border(2.2.dp, Brush.linearGradient(listOf(BrightGold, accent)), RoundedCornerShape(if (hasCustomArtwork) 36.dp else 32.dp))
                     )
                     Text(
                         text = banner.gift.emoji,
-                        fontSize = 58.sp,
+                        fontSize = if (hasCustomArtwork) 44.sp else 58.sp,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .offset(x = 14.dp, y = 12.dp)
+                            .offset(x = 12.dp, y = 10.dp)
                     )
                 }
 

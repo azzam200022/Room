@@ -173,7 +173,7 @@ class SawtnaViewModel(
         val profile = (profileState.value as? UiState.Success)?.data
         val senderName = profile?.displayName ?: "أنت"
         val avatar = profile?.avatarKey ?: "crown_mic"
-        val currentCoins = profile?.coins ?: 2500L
+        val currentCoins = profile?.coins ?: 5000L
         if (currentCoins < gift.coinsPrice) {
             _statusBanner.value = "رصيد العملات غير كافٍ — يمكنك الحصول على عملات مجانية من ملفك الشخصي"
             return

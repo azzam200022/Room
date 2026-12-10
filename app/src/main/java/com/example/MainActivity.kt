@@ -62,12 +62,14 @@ import com.example.auth.signOutUser
 import com.example.data.SawtnaRepository
 import com.example.gifts.GiftSettingsRepository
 import com.example.ui.SawtnaViewModel
+import com.example.ui.UiState
 import com.example.ui.components.SawtnaBackdrop
 import com.example.ui.components.SawtnaBottomNavBar
 import com.example.ui.components.SawtnaCrownMicEmblem
 import com.example.ui.components.SawtnaTab
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.FriendsScreen
+import com.example.ui.screens.FullScreenGameArena
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ProfileScreen
@@ -327,11 +329,7 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                             composable(SawtnaTab.GAMES.route) {
                                 GamesScreen(
                                     gameRecordsState = gameRecordsState,
-                                    activeGameType = activeGameType,
                                     onSelectGame = { activeGameType = it },
-                                    onRecordMatch = { gameType, result, pts, opponent ->
-                                        viewModel.recordGameMatch(gameType, result, pts, opponent)
-                                    },
                                     onBack = { navigateToTab(SawtnaTab.HOME.route) }
                                 )
                             }
@@ -351,30 +349,57 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                                 )
                             }
                         }
-
-                        // Floating Status Toast Banner
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = statusBanner != null,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .safeDrawingPadding()
-                                .padding(top = 8.dp, start = 20.dp, end = 20.dp)
-                        ) {
-                            Surface(
-                                color = DeepVioletSurface.copy(alpha = 0.96f),
-                                shape = RoundedCornerShape(18.dp),
-                                tonalElevation = 6.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = statusBanner ?: "",
-                                    color = BrightGold,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                                )
-                            }
-                        }
                     }
+                }
+            }
+
+            // Full-Screen Game Arena covering bottom navigation & navigation rail completely
+            activeGameType?.let { openGame ->
+                val roomsList = (roomsState as? UiState.Success)?.data.orEmpty()
+                val activeRoom = roomsList.firstOrNull { it.id == selectedRoomId } ?: roomsList.firstOrNull()
+                val currentProfile = (profileState as? UiState.Success)?.data
+                val roomMessages = (roomMessagesState as? UiState.Success)?.data.orEmpty()
+                FullScreenGameArena(
+                    gameType = openGame,
+                    profile = currentProfile,
+                    activeRoom = activeRoom,
+                    roomMessages = roomMessages,
+                    localMicMuted = localMicMuted,
+                    activeGiftBanner = activeGiftBanner,
+                    queuedGiftCount = queuedGiftCount,
+                    giftSettings = giftSettings,
+                    onToggleMic = { viewModel.toggleLocalMic() },
+                    onSendRoomMessage = { rId, txt -> viewModel.sendRoomChat(rId, txt) },
+                    onSendGift = { room, gift, recipient ->
+                        viewModel.sendGiftInRoom(room, gift, recipient)
+                    },
+                    onRecordMatch = { gType, res, pts, opp ->
+                        viewModel.recordGameMatch(gType, res, pts, opp)
+                    },
+                    onClose = { activeGameType = null }
+                )
+            }
+
+            // Floating Status Toast Banner above all screens including full-screen games
+            androidx.compose.animation.AnimatedVisibility(
+                visible = statusBanner != null,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .safeDrawingPadding()
+                    .padding(top = 8.dp, start = 20.dp, end = 20.dp)
+            ) {
+                Surface(
+                    color = DeepVioletSurface.copy(alpha = 0.96f),
+                    shape = RoundedCornerShape(18.dp),
+                    tonalElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = statusBanner ?: "",
+                        color = BrightGold,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
                 }
             }
         }

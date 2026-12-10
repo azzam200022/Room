@@ -173,4 +173,69 @@ class GiftQueueManagerTest {
         runCurrent()
         assertEquals(1, manager.queuedCount.value)
     }
+
+    @Test
+    fun luxuryVipGifts_prioritizeHighestValueAndTriggerCustomSounds() = runTest {
+        val soundPlayer = FakeSoundPlayer()
+        val manager = GiftQueueManager(
+            scope = backgroundScope,
+            soundEngine = soundPlayer,
+            settingsProvider = { GiftUserSettings(muteSfx = false, reduceEffects = false) }
+        )
+
+        val car = GiftCatalog.findByKey("car")
+        val lion = GiftCatalog.findByKey("lion")
+        val lambo = GiftCatalog.findByKey("lamborghini")
+        val airplane = GiftCatalog.findByKey("airplane")
+        val palace = GiftCatalog.findByKey("palace")
+
+        // Verify all 5 luxury gifts carry custom bundled 3D artwork
+        listOf(car, lion, lambo, airplane, palace).forEach { gift ->
+            assertNotNull("${gift.key} must have bundled artworkRes", gift.artworkRes)
+        }
+
+        // Start car immediately, then enqueue lion, airplane, palace, lambo in mixed order
+        manager.onLocalGiftSent(car, "أحمد", "avatar_man_1", "أسد العرب")
+        runCurrent()
+        assertEquals("car", manager.activeGift.value?.gift?.key)
+
+        manager.onLocalGiftSent(lion, "سارة", "avatar_woman_1", "أسد العرب")
+        manager.onLocalGiftSent(airplane, "نور", "avatar_woman_2", "أسد العرب")
+        manager.onLocalGiftSent(palace, "خالد", "avatar_lion", "أسد العرب")
+        manager.onLocalGiftSent(lambo, "علي", "avatar_man_2", "أسد العرب")
+        runCurrent()
+        assertEquals(4, manager.queuedCount.value)
+
+        // Car finishes -> highest priority palace jumps first, triggering PALACE_CHORD
+        advanceTimeBy(car.durationMs + 20L)
+        runCurrent()
+        assertEquals("palace", manager.activeGift.value?.gift?.key)
+        advanceTimeBy(palace.soundPeakDelayMs + 30L)
+        runCurrent()
+        assertEquals(GiftSoundType.PALACE_CHORD, soundPlayer.playedSounds.last().first)
+
+        // Palace finishes -> airplane next, triggering JET_FLYBY
+        advanceTimeBy(palace.durationMs + 20L)
+        runCurrent()
+        assertEquals("airplane", manager.activeGift.value?.gift?.key)
+        advanceTimeBy(airplane.soundPeakDelayMs + 30L)
+        runCurrent()
+        assertEquals(GiftSoundType.JET_FLYBY, soundPlayer.playedSounds.last().first)
+
+        // Airplane finishes -> lamborghini next, triggering ENGINE_REV
+        advanceTimeBy(airplane.durationMs + 20L)
+        runCurrent()
+        assertEquals("lamborghini", manager.activeGift.value?.gift?.key)
+        advanceTimeBy(lambo.soundPeakDelayMs + 30L)
+        runCurrent()
+        assertEquals(GiftSoundType.ENGINE_REV, soundPlayer.playedSounds.last().first)
+
+        // Lamborghini finishes -> lion last, triggering LION_ROAR
+        advanceTimeBy(lambo.durationMs + 20L)
+        runCurrent()
+        assertEquals("lion", manager.activeGift.value?.gift?.key)
+        advanceTimeBy(lion.soundPeakDelayMs + 30L)
+        runCurrent()
+        assertEquals(GiftSoundType.LION_ROAR, soundPlayer.playedSounds.last().first)
+    }
 }

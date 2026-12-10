@@ -182,7 +182,7 @@ class SawtnaRepository(
                     "trophies" to 12L,
                     "giftsReceived" to 125L,
                     "giftsSent" to 18L,
-                    "coins" to 2500L,
+                    "coins" to 5000L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -670,7 +670,7 @@ class SawtnaRepository(
         }
     }
 
-    suspend fun claimDailyCoins(bonusCoins: Long = 500L): Result<Unit> {
+    suspend fun claimDailyCoins(bonusCoins: Long = 2500L): Result<Unit> {
         return try {
             val uid = requireUserId()
             db.collection("users").document(uid).update(

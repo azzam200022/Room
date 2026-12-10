@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "283910543078",
+    "firebase_url": "https://sawta1-default-rtdb.firebaseio.com",
+    "project_id": "sawta1",
+    "storage_bucket": "sawta1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:283910543078:android:22f8e53913af3580aecd27",
+        "android_client_info": {
+          "package_name": "com.aistudio.sawtna.krmzpq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA611i8AHQzrwsvaI5gOjpkc5YPnVMqumM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

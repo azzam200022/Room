@@ -178,7 +178,7 @@ fun ProfileScreen(
                         .testTag("claim_daily_coins_button")
                 ) {
                     Text(
-                        text = "🪙 ${profile?.coins ?: 2500} عملة • اضغط للمكافأة اليومية (+500)",
+                        text = "🪙 ${profile?.coins ?: 5000} عملة • اضغط للمكافأة اليومية (+2500)",
                         style = MaterialTheme.typography.labelLarge,
                         color = BrightGold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)

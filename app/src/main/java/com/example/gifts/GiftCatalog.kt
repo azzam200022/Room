@@ -1,5 +1,8 @@
 package com.example.gifts
 
+import androidx.annotation.DrawableRes
+import com.example.R
+
 enum class GiftTier {
     LIGHT,
     VIP
@@ -11,7 +14,12 @@ enum class GiftAnimationType {
     CROWN_STAGE_ENTRANCE,
     DIAMOND_SHOWER,
     TROPHY_FANFARE,
-    ROCKET_CINEMA
+    ROCKET_CINEMA,
+    CAR_DRIVE_IN,
+    LION_ROAR_STAGE,
+    LAMBO_NITRO_DRIFT,
+    JET_FLYOVER,
+    PALACE_ROYAL_REVEAL
 }
 
 enum class GiftSoundType {
@@ -20,7 +28,11 @@ enum class GiftSoundType {
     ROYAL_SPARKLE,
     DIAMOND_GLINT,
     TROPHY_FANFARE,
-    ROCKET_BOOM
+    ROCKET_BOOM,
+    ENGINE_REV,
+    LION_ROAR,
+    JET_FLYBY,
+    PALACE_CHORD
 }
 
 /**
@@ -39,7 +51,8 @@ data class GiftDefinition(
     val soundPeakDelayMs: Long,
     val soundType: GiftSoundType,
     val priority: Int,
-    val accentColorHex: Long
+    val accentColorHex: Long,
+    @DrawableRes val artworkRes: Int? = null
 )
 
 object GiftCatalog {
@@ -159,6 +172,81 @@ object GiftCatalog {
             soundType = GiftSoundType.ROCKET_BOOM,
             priority = 200,
             accentColorHex = 0xFF8D3DFF
+        ),
+        GiftDefinition(
+            key = "car",
+            name = "سيارة فاخرة",
+            emoji = "🚗",
+            coinsPrice = 1200L,
+            pointsValue = 1000L,
+            tier = GiftTier.VIP,
+            animationType = GiftAnimationType.CAR_DRIVE_IN,
+            durationMs = 5400L,
+            soundPeakDelayMs = 300L,
+            soundType = GiftSoundType.ENGINE_REV,
+            priority = 240,
+            accentColorHex = 0xFF38E8FF,
+            artworkRes = R.drawable.img_gift_car_1796850477606
+        ),
+        GiftDefinition(
+            key = "lion",
+            name = "أسد ملكي",
+            emoji = "🦁",
+            coinsPrice = 1500L,
+            pointsValue = 1300L,
+            tier = GiftTier.VIP,
+            animationType = GiftAnimationType.LION_ROAR_STAGE,
+            durationMs = 5800L,
+            soundPeakDelayMs = 360L,
+            soundType = GiftSoundType.LION_ROAR,
+            priority = 280,
+            accentColorHex = 0xFFFFB830,
+            artworkRes = R.drawable.img_gift_lion_1796850478336
+        ),
+        GiftDefinition(
+            key = "lamborghini",
+            name = "لمبرجيني",
+            emoji = "🏎️",
+            coinsPrice = 1800L,
+            pointsValue = 1600L,
+            tier = GiftTier.VIP,
+            animationType = GiftAnimationType.LAMBO_NITRO_DRIFT,
+            durationMs = 6200L,
+            soundPeakDelayMs = 300L,
+            soundType = GiftSoundType.ENGINE_REV,
+            priority = 320,
+            accentColorHex = 0xFFF59E0B,
+            artworkRes = R.drawable.img_gift_lambo_1796850477930
+        ),
+        GiftDefinition(
+            key = "airplane",
+            name = "طيارة خاصة",
+            emoji = "✈️",
+            coinsPrice = 2200L,
+            pointsValue = 2000L,
+            tier = GiftTier.VIP,
+            animationType = GiftAnimationType.JET_FLYOVER,
+            durationMs = 6500L,
+            soundPeakDelayMs = 350L,
+            soundType = GiftSoundType.JET_FLYBY,
+            priority = 360,
+            accentColorHex = 0xFF60A5FA,
+            artworkRes = R.drawable.img_gift_plane_1796850478577
+        ),
+        GiftDefinition(
+            key = "palace",
+            name = "قصر ملكي",
+            emoji = "🏰",
+            coinsPrice = 2500L,
+            pointsValue = 2400L,
+            tier = GiftTier.VIP,
+            animationType = GiftAnimationType.PALACE_ROYAL_REVEAL,
+            durationMs = 7000L,
+            soundPeakDelayMs = 420L,
+            soundType = GiftSoundType.PALACE_CHORD,
+            priority = 400,
+            accentColorHex = 0xFFFFD65A,
+            artworkRes = R.drawable.img_gift_palace_1796850478550
         )
     )
 

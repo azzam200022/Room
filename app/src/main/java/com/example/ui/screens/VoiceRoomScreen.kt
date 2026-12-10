@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,8 +29,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -675,7 +678,7 @@ fun VoiceRoomScreen(
                         color = BrightGold
                     )
                     Text(
-                        text = "رصيدك: ${profile?.coins ?: 2500} 🪙",
+                        text = "رصيدك: ${profile?.coins ?: 5000} 🪙",
                         style = MaterialTheme.typography.labelLarge,
                         color = TextSecondaryLavender
                     )
@@ -713,7 +716,13 @@ fun VoiceRoomScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 310.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     GiftCatalog.definitions.chunked(4).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -756,7 +765,23 @@ fun VoiceRoomScreen(
                                             )
                                         }
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text(gift.emoji, fontSize = 26.sp)
+                                        if (gift.artworkRes != null) {
+                                            Image(
+                                                painter = painterResource(id = gift.artworkRes),
+                                                contentDescription = gift.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = BrightGold.copy(alpha = 0.7f),
+                                                        shape = RoundedCornerShape(10.dp)
+                                                    )
+                                            )
+                                        } else {
+                                            Text(gift.emoji, fontSize = 26.sp)
+                                        }
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
                                             text = gift.name,

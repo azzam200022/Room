@@ -174,8 +174,12 @@ class SawtnaViewModel(
         val senderName = profile?.displayName ?: "أنت"
         val avatar = profile?.avatarKey ?: "crown_mic"
         val currentCoins = profile?.coins ?: 5000L
+        if (!room.giftsEnabled && room.hostId != currentUserId) {
+            _statusBanner.value = "إرسال الهدايا مغلق مؤقتاً من إعدادات مالك الروم"
+            return
+        }
         if (currentCoins < gift.coinsPrice) {
-            _statusBanner.value = "رصيد العملات غير كافٍ — يمكنك الحصول على عملات مجانية من ملفك الشخصي"
+            _statusBanner.value = "رصيد العملات غير كافٍ — اضغط (+) لإضافة عملات"
             return
         }
         giftQueueManager.onLocalGiftSent(
@@ -186,10 +190,26 @@ class SawtnaViewModel(
         )
         viewModelScope.launch {
             repository.sendRoomGift(room, senderName, avatar, gift, recipientName, currentCoins)
+                .onSuccess { split ->
+                    _statusBanner.value =
+                        "تم إرسال ${gift.name} • مدير التطبيق ${split.adminCoins} | المستلم ${split.recipientCoins} | صاحب الروم ${split.ownerCoins} 🪙"
+                }
                 .onFailure {
                     _statusBanner.value = it.localizedMessage ?: "تعذر إرسال الهدية"
                 }
         }
+    }
+
+    fun previewGiftInRoom(gift: GiftDefinition, recipientName: String) {
+        val profile = (profileState.value as? UiState.Success)?.data
+        val senderName = profile?.displayName ?: "معاينة"
+        val avatar = profile?.avatarKey ?: "crown_mic"
+        giftQueueManager.onLocalGiftSent(
+            gift = gift,
+            senderName = senderName,
+            senderAvatar = avatar,
+            recipientName = recipientName
+        )
     }
 
     fun createRoom(title: String, subtitle: String, onCreated: (String) -> Unit) {
@@ -213,12 +233,99 @@ class SawtnaViewModel(
         val displayName = profile?.displayName ?: "أنت"
         viewModelScope.launch {
             repository.toggleSeatOccupancy(room, seatIndex, displayName)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "تعذر تعديل المايك" }
         }
     }
 
     fun toggleHostMic(room: VoiceRoom) {
         viewModelScope.launch {
             repository.toggleHostMic(room)
+        }
+    }
+
+    fun toggleRoomMuteAll(room: VoiceRoom) {
+        if (room.hostId == currentUserId) {
+            viewModelScope.launch {
+                repository.toggleRoomMuteAll(room)
+                    .onSuccess {
+                        _localMicMuted.value = !room.muteAll
+                        _statusBanner.value = if (!room.muteAll) "تم كتم جميع المايكات 🔇" else "تم فتح المايكات 🎙️"
+                    }
+                    .onFailure { _statusBanner.value = it.localizedMessage ?: "تعذر تطبيق كتم الكل" }
+            }
+        } else {
+            toggleLocalMic()
+        }
+    }
+
+    fun toggleSeatLock(room: VoiceRoom, seatIndex: Int) {
+        viewModelScope.launch {
+            repository.toggleSeatLock(room, seatIndex)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "تعذر قفل المايك" }
+        }
+    }
+
+    fun clearSeat(room: VoiceRoom, seatIndex: Int) {
+        viewModelScope.launch {
+            repository.clearSeat(room, seatIndex)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "تعذر إخلاء المايك" }
+        }
+    }
+
+    fun updateRoomOwnerSettings(
+        room: VoiceRoom,
+        title: String,
+        subtitle: String,
+        announcement: String,
+        visibility: String,
+        muteAll: Boolean,
+        seatsLocked: Boolean,
+        activeMicCount: Long,
+        chatEnabled: Boolean,
+        giftsEnabled: Boolean,
+        showJoinLeaveAlerts: Boolean,
+        moderatorNames: List<String>,
+        adminSharePercent: Long,
+        recipientSharePercent: Long,
+        ownerSharePercent: Long,
+        onSaved: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.updateRoomOwnerSettings(
+                room = room,
+                title = title,
+                subtitle = subtitle,
+                announcement = announcement,
+                visibility = visibility,
+                muteAll = muteAll,
+                seatsLocked = seatsLocked,
+                activeMicCount = activeMicCount,
+                chatEnabled = chatEnabled,
+                giftsEnabled = giftsEnabled,
+                showJoinLeaveAlerts = showJoinLeaveAlerts,
+                moderatorNames = moderatorNames,
+                adminSharePercent = adminSharePercent,
+                recipientSharePercent = recipientSharePercent,
+                ownerSharePercent = ownerSharePercent
+            ).onSuccess {
+                _localMicMuted.value = muteAll
+                _statusBanner.value = "تم حفظ إعدادات الغرفة وتوزيع الهدايا بنجاح ✨"
+                onSaved()
+            }.onFailure {
+                _statusBanner.value = it.localizedMessage ?: "تعذر حفظ الإعدادات"
+            }
+        }
+    }
+
+    fun claimRoomOwnerEarnings(room: VoiceRoom) {
+        viewModelScope.launch {
+            repository.claimRoomOwnerEarnings(room)
+                .onSuccess { claimed ->
+                    _statusBanner.value = "تم تحصيل $claimed 🪙 من أرباح صاحب الروم إلى رصيدك!"
+                }
+                .onFailure {
+                    _statusBanner.value = it.localizedMessage ?: "تعذر تحصيل الأرباح"
+                }
         }
     }
 

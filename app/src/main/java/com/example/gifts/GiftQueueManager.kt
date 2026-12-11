@@ -200,17 +200,20 @@ class GiftQueueManager(
         )
         _activeGift.value = banner
 
-        // Synchronize SFX with animation peak
+        // Synchronize synthesized SFX with animation peak (video gifts carry their own soundtrack)
         activeSoundJob?.cancel()
-        activeSoundJob = scope.launch {
-            val settings = settingsProvider()
-            val peakDelay = if (settings.reduceEffects) 50L else next.gift.soundPeakDelayMs
-            delay(peakDelay)
-            soundEngine.playGiftSound(
-                soundType = next.gift.soundType,
-                muted = settings.muteSfx,
-                reduced = settings.reduceEffects
-            )
+        val settings = settingsProvider()
+        val usesVideoAudio = next.gift.videoRes != null && !settings.reduceEffects
+        if (!usesVideoAudio) {
+            activeSoundJob = scope.launch {
+                val peakDelay = if (settings.reduceEffects) 50L else next.gift.soundPeakDelayMs
+                delay(peakDelay)
+                soundEngine.playGiftSound(
+                    soundType = next.gift.soundType,
+                    muted = settings.muteSfx,
+                    reduced = settings.reduceEffects
+                )
+            }
         }
 
         scheduleActiveFinish(banner)

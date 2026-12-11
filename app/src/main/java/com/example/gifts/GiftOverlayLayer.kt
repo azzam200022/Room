@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -126,7 +127,8 @@ fun GiftOverlayLayer(
                 VipFullScreenGiftShowcase(
                     banner = banner,
                     queuedCount = queuedCount,
-                    reduceEffects = settings.reduceEffects
+                    reduceEffects = settings.reduceEffects,
+                    muteSfx = settings.muteSfx
                 )
             }
         }
@@ -248,7 +250,8 @@ private fun LightGiftComboStrip(
 private fun VipFullScreenGiftShowcase(
     banner: ActiveGiftBanner,
     queuedCount: Int,
-    reduceEffects: Boolean
+    reduceEffects: Boolean,
+    muteSfx: Boolean
 ) {
     val accent = Color(banner.gift.accentColorHex)
     val entranceProgress = remember(banner.playbackId) { Animatable(0f) }
@@ -284,8 +287,9 @@ private fun VipFullScreenGiftShowcase(
         label = "vipPulse"
     )
 
+    val hasVideoShowcase = banner.gift.videoRes != null && !reduceEffects
     val cinemaOffsetX = when {
-        reduceEffects -> 0
+        reduceEffects || hasVideoShowcase -> 0
         banner.gift.animationType == GiftAnimationType.CAR_DRIVE_IN ->
             ((1f - entranceProgress.value) * 320f).roundToInt()
         banner.gift.animationType == GiftAnimationType.LAMBO_NITRO_DRIFT ->
@@ -296,7 +300,7 @@ private fun VipFullScreenGiftShowcase(
     }
 
     val cinemaOffsetY = when {
-        reduceEffects -> 0
+        reduceEffects || hasVideoShowcase -> 0
         banner.gift.animationType == GiftAnimationType.ROCKET_CINEMA ->
             ((1f - entranceProgress.value) * 140f).roundToInt()
         banner.gift.animationType == GiftAnimationType.JET_FLYOVER ->
@@ -437,7 +441,11 @@ private fun VipFullScreenGiftShowcase(
                     .border(1.2.dp, BrightGold.copy(alpha = 0.85f), RoundedCornerShape(20.dp))
             ) {
                 Text(
-                    text = if (hasCustomArtwork) "✨ دخول أسطوري VIP يملأ الغرفة ✨" else "✨ هدية VIP كبرى تملأ الغرفة ✨",
+                    text = when {
+                        hasVideoShowcase -> "🎬 عرض خاص VIP: ${banner.gift.name} ${banner.gift.emoji}"
+                        hasCustomArtwork -> "✨ دخول أسطوري VIP يملأ الغرفة ✨"
+                        else -> "✨ هدية VIP كبرى تملأ الغرفة ✨"
+                    },
                     color = BrightGold,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 13.sp,
@@ -445,48 +453,115 @@ private fun VipFullScreenGiftShowcase(
                 )
             }
 
-            // Centerpiece Hero Gift Visual (large, dramatic, translucent halo so mics show behind)
+            // Centerpiece Hero Gift Visual (video showcase when available, else glowing artwork centerpiece)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .offset { IntOffset(cinemaOffsetX, cinemaOffsetY) }
                     .scale(lionScaleBoost)
-                    .padding(top = 40.dp)
+                    .padding(top = if (hasVideoShowcase) 20.dp else 40.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                val videoResId = banner.gift.videoRes
+                if (hasVideoShowcase && videoResId != null) {
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(if (hasCustomArtwork) 244.dp else 196.dp)
-                            .scale(if (reduceEffects) 1f else pulse)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        accent.copy(alpha = 0.45f),
-                                        BrightGold.copy(alpha = 0.20f),
-                                        Color.Transparent
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .scale(1.06f)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(
+                                            accent.copy(alpha = 0.42f),
+                                            BrightGold.copy(alpha = 0.24f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(DeepSpaceVoid.copy(alpha = 0.85f))
+                                .border(
+                                    width = 2.4.dp,
+                                    brush = Brush.linearGradient(listOf(BrightGold, accent, NeonViolet)),
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                        ) {
+                            Image(
+                                painter = painterResource(id = heroArtworkRes),
+                                contentDescription = banner.gift.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-                    )
-                    Image(
-                        painter = painterResource(id = heroArtworkRes),
-                        contentDescription = banner.gift.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(if (hasCustomArtwork) 204.dp else 146.dp)
-                            .scale(if (reduceEffects) 1f else pulse)
-                            .alpha(if (hasCustomArtwork) 0.90f else 0.92f)
-                            .clip(RoundedCornerShape(if (hasCustomArtwork) 36.dp else 32.dp))
-                            .border(2.2.dp, Brush.linearGradient(listOf(BrightGold, accent)), RoundedCornerShape(if (hasCustomArtwork) 36.dp else 32.dp))
-                    )
-                    Text(
-                        text = banner.gift.emoji,
-                        fontSize = if (hasCustomArtwork) 44.sp else 58.sp,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 12.dp, y = 10.dp)
-                    )
+                            GiftVideoShowcasePlayer(
+                                videoRes = videoResId,
+                                playbackId = banner.playbackId,
+                                muted = muteSfx,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Surface(
+                                color = DeepSpaceVoid.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                                    .border(1.dp, BrightGold.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                            ) {
+                                Text(
+                                    text = "عرض خاص VIP ✨",
+                                    color = BrightGold,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (hasCustomArtwork) 244.dp else 196.dp)
+                                .scale(if (reduceEffects) 1f else pulse)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(
+                                            accent.copy(alpha = 0.45f),
+                                            BrightGold.copy(alpha = 0.20f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+                        Image(
+                            painter = painterResource(id = heroArtworkRes),
+                            contentDescription = banner.gift.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(if (hasCustomArtwork) 204.dp else 146.dp)
+                                .scale(if (reduceEffects) 1f else pulse)
+                                .alpha(if (hasCustomArtwork) 0.90f else 0.92f)
+                                .clip(RoundedCornerShape(if (hasCustomArtwork) 36.dp else 32.dp))
+                                .border(2.2.dp, Brush.linearGradient(listOf(BrightGold, accent)), RoundedCornerShape(if (hasCustomArtwork) 36.dp else 32.dp))
+                        )
+                        Text(
+                            text = banner.gift.emoji,
+                            fontSize = if (hasCustomArtwork) 44.sp else 58.sp,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 12.dp, y = 10.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))

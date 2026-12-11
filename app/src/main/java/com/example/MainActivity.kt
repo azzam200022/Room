@@ -281,6 +281,7 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                                     messagesState = roomMessagesState,
                                     friendsState = friendsState,
                                     profileState = profileState,
+                                    currentUserId = currentUserId,
                                     localMicMuted = localMicMuted,
                                     stageEffectActive = stageEffectActive,
                                     activeGiftBanner = activeGiftBanner,
@@ -289,14 +290,41 @@ fun SawtnaAuthenticatedShell(currentUserId: String) {
                                     onBack = { navigateToTab(SawtnaTab.HOME.route) },
                                     onSelectRoom = { viewModel.selectRoom(it) },
                                     onToggleMic = { viewModel.toggleLocalMic() },
+                                    onToggleMuteAll = { viewModel.toggleRoomMuteAll(it) },
                                     onToggleSeat = { room, idx -> viewModel.toggleSeat(room, idx) },
+                                    onToggleSeatLock = { room, idx -> viewModel.toggleSeatLock(room, idx) },
+                                    onClearSeat = { room, idx -> viewModel.clearSeat(room, idx) },
                                     onSendMessage = { roomId, text -> viewModel.sendRoomChat(roomId, text) },
                                     onSendGift = { room, gift, recipient ->
                                         viewModel.sendGiftInRoom(room, gift, recipient)
                                     },
+                                    onPreviewGift = { gift, recipient ->
+                                        viewModel.previewGiftInRoom(gift, recipient)
+                                    },
+                                    onClaimBonusCoins = { viewModel.claimDailyCoins() },
                                     onToggleMuteSfx = { viewModel.setMuteGiftSfx(it) },
                                     onToggleReduceEffects = { viewModel.setReduceGiftEffects(it) },
-                                    onTriggerEffects = { viewModel.triggerStageEffects() },
+                                    onSaveOwnerSettings = { room, title, subtitle, announcement, visibility, muteAll, seatsLocked, activeMicCount, chatEnabled, giftsEnabled, showJoinLeaveAlerts, moderatorNames, adminSharePercent, recipientSharePercent, ownerSharePercent, onSaved ->
+                                        viewModel.updateRoomOwnerSettings(
+                                            room = room,
+                                            title = title,
+                                            subtitle = subtitle,
+                                            announcement = announcement,
+                                            visibility = visibility,
+                                            muteAll = muteAll,
+                                            seatsLocked = seatsLocked,
+                                            activeMicCount = activeMicCount,
+                                            chatEnabled = chatEnabled,
+                                            giftsEnabled = giftsEnabled,
+                                            showJoinLeaveAlerts = showJoinLeaveAlerts,
+                                            moderatorNames = moderatorNames,
+                                            adminSharePercent = adminSharePercent,
+                                            recipientSharePercent = recipientSharePercent,
+                                            ownerSharePercent = ownerSharePercent,
+                                            onSaved = onSaved
+                                        )
+                                    },
+                                    onClaimOwnerEarnings = { viewModel.claimRoomOwnerEarnings(it) },
                                     onInviteFriendToRoom = { friend, room ->
                                         viewModel.sendDirectMessage(
                                             friendId = friend.id,

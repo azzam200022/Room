@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,41 +21,37 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,11 +59,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,13 +69,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,11 +91,11 @@ import com.example.gifts.ActiveGiftBanner
 import com.example.gifts.GiftCatalog
 import com.example.gifts.GiftDefinition
 import com.example.gifts.GiftOverlayLayer
-import com.example.gifts.GiftTier
+import com.example.gifts.GiftTabCategory
 import com.example.gifts.GiftUserSettings
 import com.example.ui.UiState
-import com.example.ui.components.SawtnaCrownMicEmblem
 import com.example.ui.components.UserAvatarBadge
+import com.example.ui.components.VoiceRoomGiftDrawer
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.CardBorderViolet
@@ -110,7 +105,6 @@ import com.example.ui.theme.DeepSpaceVoid
 import com.example.ui.theme.DeepVioletSurface
 import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOnline
-import com.example.ui.theme.GlowingMagenta
 import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.RoseSupportStart
 import com.example.ui.theme.RoyalGold
@@ -125,6 +119,7 @@ fun VoiceRoomScreen(
     messagesState: UiState<List<RoomMessage>>,
     friendsState: UiState<List<FriendEntry>>,
     profileState: UiState<UserProfile?>,
+    currentUserId: String,
     localMicMuted: Boolean,
     stageEffectActive: Boolean,
     activeGiftBanner: ActiveGiftBanner?,
@@ -133,12 +128,35 @@ fun VoiceRoomScreen(
     onBack: () -> Unit,
     onSelectRoom: (String) -> Unit,
     onToggleMic: () -> Unit,
+    onToggleMuteAll: (VoiceRoom) -> Unit,
     onToggleSeat: (VoiceRoom, Int) -> Unit,
+    onToggleSeatLock: (VoiceRoom, Int) -> Unit,
+    onClearSeat: (VoiceRoom, Int) -> Unit,
     onSendMessage: (String, String) -> Unit,
     onSendGift: (VoiceRoom, GiftDefinition, String) -> Unit,
+    onPreviewGift: (GiftDefinition, String) -> Unit,
+    onClaimBonusCoins: () -> Unit,
     onToggleMuteSfx: (Boolean) -> Unit,
     onToggleReduceEffects: (Boolean) -> Unit,
-    onTriggerEffects: () -> Unit,
+    onSaveOwnerSettings: (
+        room: VoiceRoom,
+        title: String,
+        subtitle: String,
+        announcement: String,
+        visibility: String,
+        muteAll: Boolean,
+        seatsLocked: Boolean,
+        activeMicCount: Long,
+        chatEnabled: Boolean,
+        giftsEnabled: Boolean,
+        showJoinLeaveAlerts: Boolean,
+        moderatorNames: List<String>,
+        adminSharePercent: Long,
+        recipientSharePercent: Long,
+        ownerSharePercent: Long,
+        onSaved: () -> Unit
+    ) -> Unit,
+    onClaimOwnerEarnings: (VoiceRoom) -> Unit,
     onInviteFriendToRoom: (FriendEntry, VoiceRoom) -> Unit,
     onCreateRoom: (String, String) -> Unit
 ) {
@@ -148,14 +166,34 @@ fun VoiceRoomScreen(
     val friends = (friendsState as? UiState.Success)?.data?.filter { it.status == "friend" }.orEmpty()
     val profile = (profileState as? UiState.Success)?.data
 
-    var messageText by remember { mutableStateOf("") }
-    var showGiftSheet by remember { mutableStateOf(false) }
+    val isRoomOwner = activeRoom != null && (activeRoom.hostId == currentUserId || activeRoom.hostId.isBlank())
+
+    var showGiftDrawer by remember { mutableStateOf(true) }
+    var showOwnerSettings by remember { mutableStateOf(false) }
     var showInviteDialog by remember { mutableStateOf(false) }
     var showRoomSwitcher by remember { mutableStateOf(false) }
     var showCreateRoomDialog by remember { mutableStateOf(false) }
     var showEmojiBar by remember { mutableStateOf(false) }
+    var messageText by remember { mutableStateOf("") }
+
+    var selectedGiftTab by remember { mutableStateOf(GiftTabCategory.MY_GIFTS) }
+    var selectedGift by remember { mutableStateOf(GiftCatalog.findByKey("car")) }
     var selectedRecipient by remember(activeRoom?.id) {
-        mutableStateOf(activeRoom?.hostName ?: "أسد العرب")
+        mutableStateOf(activeRoom?.hostName ?: "أبو علي")
+    }
+
+    val seatNamesNormalized = remember(activeRoom?.seatNames, activeRoom?.hostName) {
+        val raw = activeRoom?.seatNames ?: listOf(activeRoom?.hostName ?: "أبو علي", "سارة", "محمد", "", "", "", "")
+        (0 until 7).map { idx ->
+            val v = raw.getOrNull(idx).orEmpty()
+            if (idx == 0 && v.isBlank()) activeRoom?.hostName ?: "أبو علي" else v
+        }
+    }
+    val recipientsList = remember(seatNamesNormalized, activeRoom?.hostName) {
+        seatNamesNormalized.filter { it.isNotBlank() }.ifEmpty { listOf(activeRoom?.hostName ?: "أبو علي") }.distinct()
+    }
+    val occupiedSpeakersCount = remember(seatNamesNormalized) {
+        seatNamesNormalized.count { it.isNotBlank() }
     }
 
     val listState = rememberLazyListState()
@@ -165,487 +203,608 @@ fun VoiceRoomScreen(
         }
     }
 
-    val stageGlow = rememberInfiniteTransition(label = "stageGlow")
-    val spotlightAlpha by stageGlow.animateFloat(
-        initialValue = 0.65f,
+    val bokehTransition = rememberInfiniteTransition(label = "roomBokeh")
+    val glowPulse by bokehTransition.animateFloat(
+        initialValue = 0.72f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "spotlight"
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "hostHalo"
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF0A0318),
+                        Color(0xFF160730),
+                        Color(0xFF100424)
+                    )
+                )
+            )
+    ) {
+        // Subtle cosmic starry bokeh matching the mockup backdrop
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stars = listOf(
+                Triple(0.12f, 0.08f, 3f),
+                Triple(0.28f, 0.14f, 5f),
+                Triple(0.76f, 0.10f, 4f),
+                Triple(0.91f, 0.22f, 6f),
+                Triple(0.08f, 0.34f, 4f),
+                Triple(0.84f, 0.42f, 3.5f),
+                Triple(0.48f, 0.28f, 4.5f),
+                Triple(0.64f, 0.19f, 3f)
+            )
+            stars.forEachIndexed { idx, (xf, yf, r) ->
+                drawCircle(
+                    color = if (idx % 2 == 0) BrightGold.copy(alpha = 0.26f) else NeonViolet.copy(alpha = 0.24f),
+                    radius = r,
+                    center = Offset(size.width * xf, size.height * yf)
+                )
+            }
+            if (stageEffectActive) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(NeonViolet.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.22f),
+                        radius = size.width * 0.65f
+                    ),
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.5f, size.height * 0.22f)
+                )
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .widthIn(max = 700.dp)
+                .widthIn(max = 680.dp)
                 .align(Alignment.Center)
         ) {
-            // 1. Stage Header + 5-Seat Neon Stage
-            Box(
+            // 1. Top Header Bar: Crown Settings + Count | Title + Waveform + Subtitle | مغادرة
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(238.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_stage_bg_1796838342501),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(if (stageEffectActive) spotlightAlpha else 0.72f)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x990C051F),
-                                    Color(0x66190B3D),
-                                    DeepSpaceVoid
-                                )
-                            )
-                        )
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                // RTL Start (Visual Right): Golden Crown Owner Settings + Listener Count Pill
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Top bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = onBack,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("room_back_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "رجوع",
-                                    tint = TextPrimaryWhite
-                                )
-                            }
-                            Surface(
-                                color = CardVioletSurface.copy(alpha = 0.8f),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.border(1.dp, CardBorderViolet, RoundedCornerShape(16.dp))
-                            ) {
-                                Text(
-                                    text = "👥 ${(activeRoom?.listenersCount ?: 112) + 16}",
-                                    color = TextPrimaryWhite,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { showRoomSwitcher = true }
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "👑 ${activeRoom?.title ?: "غرفة الأصدقاء"}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimaryWhite,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${activeRoom?.subtitle ?: "أهلاً وسهلاً بكم"} 💜",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondaryLavender
-                            )
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                color = CardVioletSurface.copy(alpha = 0.85f),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .border(1.dp, RoyalGold.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                                    .clickable { showRoomSwitcher = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Star,
-                                        contentDescription = null,
-                                        tint = BrightGold,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Lv.${activeRoom?.level ?: 5}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = BrightGold,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = { onToggleMuteSfx(!giftSettings.muteSfx) },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("room_mute_sfx_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (giftSettings.muteSfx) {
-                                        Icons.AutoMirrored.Filled.VolumeOff
-                                    } else {
-                                        Icons.AutoMirrored.Filled.VolumeUp
-                                    },
-                                    contentDescription = if (giftSettings.muteSfx) {
-                                        "تفعيل صوت الهدايا"
-                                    } else {
-                                        "كتم صوت الهدايا"
-                                    },
-                                    tint = if (giftSettings.muteSfx) TextSecondaryLavender else BrightGold
-                                )
-                            }
-                            IconButton(
-                                onClick = { showRoomSwitcher = true },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("room_menu_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.MoreVert,
-                                    contentDescription = "تبديل أو إنشاء غرفة",
-                                    tint = TextPrimaryWhite
-                                )
-                            }
-                        }
-                    }
-
-                    // 5-Seat Neon Stage
-                    val seats = remember(activeRoom?.seatNames) {
-                        val raw = activeRoom?.seatNames ?: listOf("محمود", "علي", "أسد العرب", "سارة", "أحمد")
-                        (0 until 5).map { idx -> raw.getOrNull(idx).orEmpty() }
-                    }
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Bottom
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF281709))
+                            .border(1.5.dp, BrightGold, CircleShape)
+                            .clickable { showOwnerSettings = true }
+                            .testTag("room_owner_crown_button"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        seats.forEachIndexed { idx, seatName ->
-                            val isHostSeat = idx == 2
-                            val isMuted = if (isHostSeat) (activeRoom?.hostMicMuted ?: false) else (idx == 0 || idx == 4) && localMicMuted
-                            SpeakerPedestalSeat(
-                                name = seatName.ifBlank { "مقعد ${idx + 1}" },
-                                isOccupied = seatName.isNotBlank(),
-                                isHost = isHostSeat,
-                                isMuted = isMuted,
-                                onClick = {
-                                    activeRoom?.let { onToggleSeat(it, idx) }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("speaker_seat_$idx")
+                        Text("👑", fontSize = 19.sp)
+                    }
+                    Surface(
+                        color = Color(0xFF1D0D3B),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .border(1.dp, CardBorderViolet, RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { showRoomSwitcher = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Groups,
+                                contentDescription = "المستمعون",
+                                tint = TextPrimaryWhite,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "${activeRoom?.listenersCount ?: 12}",
+                                color = TextPrimaryWhite,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
                             )
                         }
                     }
                 }
-            }
 
-            // 2. Invite Friends + Listeners Strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+                // Center: Title + Gold Waveform + Subtitle
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showRoomSwitcher = true }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = activeRoom?.title ?: "غرفة صوتنا",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimaryWhite,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        GoldWaveformMiniBars()
+                    }
+                    Text(
+                        text = "${activeRoom?.subtitle ?: "أهلاً وسهلاً بكم"} 💜",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondaryLavender,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // RTL End (Visual Left): Exit Room Pill (مغادرة)
                 Surface(
-                    color = NeonViolet,
+                    color = Color(0xFF1D0D3B),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
+                        .border(1.dp, CardBorderViolet, RoundedCornerShape(20.dp))
                         .clip(RoundedCornerShape(20.dp))
-                        .clickable { showInviteDialog = true }
-                        .testTag("room_invite_friends_button")
+                        .clickable { onBack() }
+                        .testTag("room_back_button")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.PersonAdd,
-                            contentDescription = null,
-                            tint = TextPrimaryWhite,
+                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = "مغادرة",
+                            tint = Color(0xFFD946EF),
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = stringResource(R.string.invite_friends),
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "مغادرة",
                             color = TextPrimaryWhite,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy((-6).dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                ) {
-                    val listenerAvatars = listOf(
-                        "s" to "avatar_woman_1",
-                        "r" to "avatar_rose",
-                        "l" to "avatar_lion",
-                        "a" to "avatar_man_1",
-                        "n" to "avatar_woman_2"
-                    )
-                    items(listenerAvatars) { (label, key) ->
-                        UserAvatarBadge(name = label, avatarKey = key, size = 34.dp)
-                    }
-                }
-
-                Surface(
-                    color = CardVioletSurface,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.border(1.dp, CardBorderViolet, RoundedCornerShape(18.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Headphones,
-                            contentDescription = null,
-                            tint = TextSecondaryLavender,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${activeRoom?.listenersCount ?: 112}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextPrimaryWhite,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
                     }
                 }
             }
 
-            // 3. Highlighted Golden Gift Support Banner + Live Chat Feed
-            Box(
+            // 2. Status & Control Pills Row: مباشر الآن | المتحدثين (N) | مشرف | كتم الكل
+            Row(
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // Golden Support Banner (matches Image 2!)
-                    val giftSender = activeRoom?.lastGiftSender ?: "أحمد"
-                    val giftName = activeRoom?.lastGiftName ?: "وردة"
-                    val giftReceiver = activeRoom?.lastGiftReceiver ?: (activeRoom?.hostName ?: "أسد العرب")
-                    Surface(
-                        color = Color(0xFF281915).copy(alpha = 0.9f),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                1.2.dp,
-                                Brush.horizontalGradient(listOf(BrightGold, AmberGlow, NeonViolet)),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .clickable { showGiftSheet = true }
-                            .testTag("room_gift_banner")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("🎁", fontSize = 20.sp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.send_support),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = BrightGold
-                                    )
-                                    Text(
-                                        text = "$giftSender أرسل $giftName لـ $giftReceiver",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextPrimaryWhite
-                                    )
-                                }
-                            }
-                            Text("🌹", fontSize = 24.sp)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 8.dp)
-                    ) {
-                        items(messages, key = { it.id }) { msg ->
-                            RoomMessageRow(msg = msg)
-                        }
-                    }
-                }
-            }
-
-            // 4. Quick Emoji Strip (if opened)
-            AnimatedVisibility(visible = showEmojiBar) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(DeepVioletSurface)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                StatusActionPill(
+                    modifier = Modifier.weight(1f),
+                    onClick = { showRoomSwitcher = true }
                 ) {
-                    listOf("😊", "💜", "🔥", "👑", "🌹", "🎉", "👏", "😂").forEach { emoji ->
-                        Text(
-                            text = emoji,
-                            fontSize = 22.sp,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { messageText += emoji }
-                                .padding(6.dp)
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(EmeraldOnline)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("مباشر الآن", color = TextPrimaryWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+
+                StatusActionPill(
+                    modifier = Modifier.weight(1.15f),
+                    onClick = { activeRoom?.let { showOwnerSettings = true } }
+                ) {
+                    Icon(Icons.Filled.Groups, contentDescription = null, tint = NeonViolet, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("المتحدثين ($occupiedSpeakersCount)", color = TextPrimaryWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+
+                StatusActionPill(
+                    modifier = Modifier.weight(0.82f),
+                    onClick = { showOwnerSettings = true },
+                    testTag = "room_moderator_settings_pill"
+                ) {
+                    Icon(Icons.Filled.StarBorder, contentDescription = null, tint = BrightGold, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("مشرف", color = TextPrimaryWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+
+                val isAllMuted = (activeRoom?.muteAll == true) || localMicMuted
+                StatusActionPill(
+                    modifier = Modifier.weight(0.95f),
+                    highlighted = isAllMuted,
+                    onClick = {
+                        if (activeRoom != null) onToggleMuteAll(activeRoom) else onToggleMic()
+                    },
+                    testTag = "room_mute_all_pill"
+                ) {
+                    Icon(
+                        imageVector = if (isAllMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                        contentDescription = null,
+                        tint = if (isAllMuted) CrimsonDanger else TextPrimaryWhite,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("كتم الكل", color = TextPrimaryWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
 
-            // 5. Action Buttons + Chat Input Row (Gift, Support, Effects, Mic, Input, Send)
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 3. 8-Slot Mic Grid (2 rows x 4 columns)
+            val activeMics = (activeRoom?.activeMicCount ?: 7L).toInt().coerceIn(4, 7)
+            val lockedSeats = activeRoom?.lockedSeats.orEmpty()
+            val allLocked = activeRoom?.seatsLocked == true
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF150A30).copy(alpha = 0.94f))
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Row 1: Host (0), Seat 1, Seat 2, Invite Friend (+)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top
                 ) {
-                    RoomActionChip(
-                        label = stringResource(R.string.gift_label),
-                        icon = Icons.Filled.CardGiftcard,
-                        tint = RoseSupportStart,
-                        onClick = { showGiftSheet = true },
-                        modifier = Modifier.testTag("room_gift_button")
+                    // Slot 0: Host / Owner
+                    VoiceMicGridSlot(
+                        name = seatNamesNormalized[0],
+                        isOwnerSlot = true,
+                        isOccupied = true,
+                        isMuted = (activeRoom?.muteAll == true) || (activeRoom?.hostMicMuted == true),
+                        isLocked = false,
+                        isModerator = true,
+                        haloAlpha = glowPulse,
+                        onClick = { activeRoom?.let { onToggleSeat(it, 0) } },
+                        modifier = Modifier.weight(1f).testTag("speaker_seat_0")
                     )
-                    RoomActionChip(
-                        label = stringResource(R.string.support_label),
-                        icon = Icons.Filled.Favorite,
-                        tint = GlowingMagenta,
-                        onClick = {
-                            activeRoom?.let { room ->
-                                onSendGift(room, GiftCatalog.findByKey("rose"), room.hostName)
-                            }
-                        },
-                        modifier = Modifier.testTag("room_support_button")
-                    )
-                    RoomActionChip(
-                        label = stringResource(R.string.effects_label),
-                        icon = Icons.Filled.EmojiEvents,
-                        tint = BrightGold,
-                        onClick = onTriggerEffects,
-                        modifier = Modifier.testTag("room_effects_button")
-                    )
-                    RoomActionChip(
-                        label = stringResource(R.string.mic_label),
-                        icon = if (localMicMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
-                        tint = if (localMicMuted) CrimsonDanger else EmeraldOnline,
-                        onClick = onToggleMic,
-                        modifier = Modifier.testTag("room_mic_button")
-                    )
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    // Slot 1
+                    VoiceMicGridSlot(
+                        name = seatNamesNormalized[1].ifBlank { "مفتاح 2" },
+                        isOwnerSlot = false,
+                        isOccupied = seatNamesNormalized[1].isNotBlank(),
+                        isMuted = activeRoom?.muteAll == true,
+                        isLocked = allLocked || 1 in lockedSeats,
+                        isModerator = seatNamesNormalized[1] in (activeRoom?.moderatorNames.orEmpty()),
+                        haloAlpha = 1f,
+                        onClick = { activeRoom?.let { onToggleSeat(it, 1) } },
+                        modifier = Modifier.weight(1f).testTag("speaker_seat_1")
+                    )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = messageText,
-                        onValueChange = { messageText = it },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.write_message_hint),
-                                color = TextSecondaryLavender.copy(alpha = 0.65f),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        },
-                        singleLine = true,
-                        trailingIcon = {
-                            IconButton(onClick = { showEmojiBar = !showEmojiBar }) {
-                                Icon(
-                                    imageVector = Icons.Filled.EmojiEmotions,
-                                    contentDescription = "إيموجي",
-                                    tint = BrightGold
-                                )
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonViolet,
-                            unfocusedBorderColor = CardBorderViolet,
-                            focusedTextColor = TextPrimaryWhite,
-                            unfocusedTextColor = TextPrimaryWhite,
-                            focusedContainerColor = DeepVioletSurface,
-                            unfocusedContainerColor = DeepVioletSurface
-                        ),
-                        shape = RoundedCornerShape(24.dp),
+                    // Slot 2
+                    VoiceMicGridSlot(
+                        name = seatNamesNormalized[2].ifBlank { "مفتاح 3" },
+                        isOwnerSlot = false,
+                        isOccupied = seatNamesNormalized[2].isNotBlank(),
+                        isMuted = activeRoom?.muteAll == true,
+                        isLocked = allLocked || 2 in lockedSeats,
+                        isModerator = seatNamesNormalized[2] in (activeRoom?.moderatorNames.orEmpty()),
+                        haloAlpha = 1f,
+                        onClick = { activeRoom?.let { onToggleSeat(it, 2) } },
+                        modifier = Modifier.weight(1f).testTag("speaker_seat_2")
+                    )
+
+                    // Slot 3: Invite Friend (+)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("room_chat_input")
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { showInviteDialog = true }
+                            .padding(vertical = 4.dp)
+                            .testTag("room_invite_friends_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF15092B))
+                                .border(1.2.dp, CardBorderViolet.copy(alpha = 0.7f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = "دعوة صديق",
+                                tint = TextPrimaryWhite,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "دعوة صديق",
+                            color = TextSecondaryLavender,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Row 2: Seats 3, 4, 5, 6 -> labeled مفتاح 4 .. مفتاح 7 when vacant
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    (3..6).forEach { seatIdx ->
+                        val seatOccupant = seatNamesNormalized[seatIdx]
+                        val slotDisabledByCount = seatIdx >= activeMics
+                        val slotLocked = slotDisabledByCount || allLocked || seatIdx in lockedSeats
+                        VoiceMicGridSlot(
+                            name = seatOccupant.ifBlank { "مفتاح ${seatIdx + 1}" },
+                            isOwnerSlot = false,
+                            isOccupied = seatOccupant.isNotBlank(),
+                            isMuted = (activeRoom?.muteAll == true) || (seatIdx == 4 && localMicMuted),
+                            isLocked = slotLocked,
+                            isModerator = seatOccupant in (activeRoom?.moderatorNames.orEmpty()),
+                            haloAlpha = 1f,
+                            onClick = {
+                                if (!slotDisabledByCount) {
+                                    activeRoom?.let { onToggleSeat(it, seatIdx) }
+                                } else {
+                                    showOwnerSettings = true
+                                }
+                            },
+                            modifier = Modifier.weight(1f).testTag("speaker_seat_$seatIdx")
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 4. Announcement Megaphone Pill
+            Surface(
+                color = Color(0xFF1D0D3B).copy(alpha = 0.92f),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .border(
+                        width = 1.1.dp,
+                        brush = Brush.horizontalGradient(listOf(NeonViolet.copy(alpha = 0.7f), BrightGold.copy(alpha = 0.4f))),
+                        shape = RoundedCornerShape(22.dp)
+                    )
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable { if (isRoomOwner) showOwnerSettings = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Campaign,
+                        contentDescription = null,
+                        tint = BrightGold,
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        color = NeonViolet,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                val roomId = activeRoom?.id ?: "room_friends_main"
-                                if (messageText.isNotBlank()) {
-                                    onSendMessage(roomId, messageText)
-                                    messageText = ""
-                                }
-                            }
-                            .testTag("room_send_button")
+                    Text(
+                        text = activeRoom?.announcement ?: "مرحباً بكم في غرفة صوتنا، استمتعوا بالجلسة مع أصدقائكم",
+                        color = TextPrimaryWhite,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 5. Event & Chat Feed Pills
+            val filteredMessages = remember(messages, activeRoom?.showJoinLeaveAlerts) {
+                if (activeRoom?.showJoinLeaveAlerts == false) {
+                    messages.filter { it.messageType != "system" }
+                } else {
+                    messages
+                }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(bottom = 8.dp)
+            ) {
+                items(filteredMessages, key = { it.id }) { msg ->
+                    RoomFeedPillRow(msg = msg)
+                }
+            }
+
+            // 6. Bottom Gift Drawer OR Collapsed Chat / Room Control Dock
+            AnimatedVisibility(
+                visible = showGiftDrawer,
+                enter = slideInVertically(initialOffsetY = { it / 2 }),
+                exit = slideOutVertically(targetOffsetY = { it / 2 })
+            ) {
+                if (activeRoom != null) {
+                    VoiceRoomGiftDrawer(
+                        room = activeRoom,
+                        coinsBalance = profile?.coins ?: 1250L,
+                        selectedTab = selectedGiftTab,
+                        selectedGift = selectedGift,
+                        selectedRecipient = selectedRecipient,
+                        recipients = recipientsList,
+                        onSelectTab = { tab ->
+                            selectedGiftTab = tab
+                            val firstInTab = GiftCatalog.forTab(tab).firstOrNull()
+                            if (firstInTab != null) selectedGift = firstInTab
+                        },
+                        onSelectGift = { selectedGift = it },
+                        onSelectRecipient = { selectedRecipient = it },
+                        onTopUpCoins = onClaimBonusCoins,
+                        onPreviewGift = { onPreviewGift(selectedGift, selectedRecipient) },
+                        onSendGift = { onSendGift(activeRoom, selectedGift, selectedRecipient) },
+                        onClose = { showGiftDrawer = false }
+                    )
+                }
+            }
+
+            if (!showGiftDrawer) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF14082C))
+                        .border(1.dp, CardBorderViolet.copy(alpha = 0.55f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    // Pull-up handle to re-open Gift Drawer
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Surface(
+                            color = Color(0xFF27144D),
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { showGiftDrawer = true }
+                                .testTag("room_gift_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = BrightGold, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = RoseSupportStart, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("الهدايا", color = BrightGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    AnimatedVisibility(visible = showEmojiBar) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            listOf("😊", "💜", "🔥", "👑", "🌹", "🚗", "🎉", "👏").forEach { emoji ->
+                                Text(
+                                    text = emoji,
+                                    fontSize = 20.sp,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable { messageText += emoji }
+                                        .padding(4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(
+                            onClick = { showOwnerSettings = true },
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(CardVioletSurface)
+                                .testTag("room_settings_bar_button")
+                        ) {
+                            Icon(Icons.Filled.Settings, contentDescription = "إعدادات المالك", tint = BrightGold)
+                        }
+
+                        IconButton(
+                            onClick = onToggleMic,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(CardVioletSurface)
+                                .testTag("room_mic_button")
+                        ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "إرسال",
-                                tint = TextPrimaryWhite
+                                imageVector = if (localMicMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                                contentDescription = "المايك",
+                                tint = if (localMicMuted) CrimsonDanger else EmeraldOnline
                             )
+                        }
+
+                        OutlinedTextField(
+                            value = messageText,
+                            onValueChange = { messageText = it },
+                            enabled = activeRoom?.chatEnabled != false || isRoomOwner,
+                            placeholder = {
+                                Text(
+                                    text = if (activeRoom?.chatEnabled == false && !isRoomOwner) "الدردشة مقفلة" else stringResource(R.string.write_message_hint),
+                                    color = TextSecondaryLavender.copy(alpha = 0.65f),
+                                    fontSize = 12.sp
+                                )
+                            },
+                            singleLine = true,
+                            trailingIcon = {
+                                IconButton(onClick = { showEmojiBar = !showEmojiBar }) {
+                                    Icon(Icons.Filled.EmojiEmotions, contentDescription = "إيموجي", tint = BrightGold)
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = NeonViolet,
+                                unfocusedBorderColor = CardBorderViolet,
+                                focusedTextColor = TextPrimaryWhite,
+                                unfocusedTextColor = TextPrimaryWhite,
+                                focusedContainerColor = DeepVioletSurface,
+                                unfocusedContainerColor = DeepVioletSurface
+                            ),
+                            shape = RoundedCornerShape(22.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("room_chat_input")
+                        )
+
+                        Surface(
+                            color = NeonViolet,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    val roomId = activeRoom?.id ?: "room_friends_main"
+                                    if (messageText.isNotBlank()) {
+                                        onSendMessage(roomId, messageText)
+                                        messageText = ""
+                                    }
+                                }
+                                .testTag("room_send_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = TextPrimaryWhite, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Transparent Touch-Pass-Through Gift Overlay Layer rendered above the Voice Room
+        // Transparent Touch-Pass-Through Gift Overlay Layer (plays Car Video & VIP effects!)
         GiftOverlayLayer(
             activeGift = activeGiftBanner,
             queuedCount = queuedGiftCount,
@@ -654,214 +813,26 @@ fun VoiceRoomScreen(
         )
     }
 
-    // Gift Picker Bottom Sheet
-    if (showGiftSheet && activeRoom != null) {
-        val seats = activeRoom.seatNames.filter { it.isNotBlank() }.ifEmpty { listOf(activeRoom.hostName) }
-        ModalBottomSheet(
-            onDismissRequest = { showGiftSheet = false },
-            containerColor = DeepVioletSurface,
-            contentColor = TextPrimaryWhite
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    // Complete Room Owner Settings Sheet
+    if (showOwnerSettings && activeRoom != null) {
+        RoomOwnerSettingsSheet(
+            room = activeRoom,
+            isOwner = isRoomOwner,
+            giftSettings = giftSettings,
+            onToggleMuteSfx = onToggleMuteSfx,
+            onToggleReduceEffects = onToggleReduceEffects,
+            onToggleSeatLock = { seatIdx -> onToggleSeatLock(activeRoom, seatIdx) },
+            onClearSeat = { seatIdx -> onClearSeat(activeRoom, seatIdx) },
+            onClaimOwnerEarnings = { onClaimOwnerEarnings(activeRoom) },
+            onSaveSettings = { t, sub, ann, vis, mAll, sLocked, micCount, cEn, gEn, jAlerts, mods, aPct, rPct, oPct ->
+                onSaveOwnerSettings(
+                    activeRoom, t, sub, ann, vis, mAll, sLocked, micCount, cEn, gEn, jAlerts, mods, aPct, rPct, oPct
                 ) {
-                    Text(
-                        text = "إرسال هدية داخل الغرفة 🎁",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = BrightGold
-                    )
-                    Text(
-                        text = "رصيدك: ${profile?.coins ?: 5000} 🪙",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = TextSecondaryLavender
-                    )
+                    showOwnerSettings = false
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "اضغط على «دعم» للإرسال السريع وتكوين عدّاد x2, x3, x10",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondaryLavender.copy(alpha = 0.85f)
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "اختر المستلم:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondaryLavender
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(seats) { recipient ->
-                        val isSelected = selectedRecipient == recipient
-                        Surface(
-                            color = if (isSelected) NeonViolet else CardVioletSurface,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { selectedRecipient = recipient }
-                        ) {
-                            Text(
-                                text = recipient,
-                                color = TextPrimaryWhite,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 310.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    GiftCatalog.definitions.chunked(4).forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { gift ->
-                                val isVip = gift.tier == GiftTier.VIP
-                                val accent = Color(gift.accentColorHex)
-                                Surface(
-                                    color = if (isVip) Color(0xFF28144D) else CardVioletSurface,
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .border(
-                                            width = if (isVip) 1.4.dp else 1.dp,
-                                            color = if (isVip) BrightGold.copy(alpha = 0.8f) else CardBorderViolet,
-                                            shape = RoundedCornerShape(16.dp)
-                                        )
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable {
-                                            onSendGift(activeRoom, gift, selectedRecipient)
-                                            showGiftSheet = false
-                                        }
-                                        .testTag("gift_option_${gift.key}")
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Surface(
-                                            color = if (isVip) RoyalGold else accent.copy(alpha = 0.25f),
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isVip) "VIP" else "سريعة",
-                                                color = if (isVip) DeepSpaceVoid else TextPrimaryWhite,
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        if (gift.artworkRes != null) {
-                                            Image(
-                                                painter = painterResource(id = gift.artworkRes),
-                                                contentDescription = gift.name,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .size(38.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = BrightGold.copy(alpha = 0.7f),
-                                                        shape = RoundedCornerShape(10.dp)
-                                                    )
-                                            )
-                                        } else {
-                                            Text(gift.emoji, fontSize = 26.sp)
-                                        }
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(
-                                            text = gift.name,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextPrimaryWhite,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${gift.coinsPrice} 🪙",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = BrightGold,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
-                            repeat(4 - rowItems.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = CardBorderViolet.copy(alpha = 0.45f))
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "كتم الصوت",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextPrimaryWhite
-                        )
-                        Switch(
-                            checked = giftSettings.muteSfx,
-                            onCheckedChange = onToggleMuteSfx,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = DeepSpaceVoid,
-                                checkedTrackColor = RoyalGold
-                            ),
-                            modifier = Modifier.testTag("sheet_mute_sfx_switch")
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "تقليل المؤثرات",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextPrimaryWhite
-                        )
-                        Switch(
-                            checked = giftSettings.reduceEffects,
-                            onCheckedChange = onToggleReduceEffects,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = DeepSpaceVoid,
-                                checkedTrackColor = RoyalGold
-                            ),
-                            modifier = Modifier.testTag("sheet_reduce_effects_switch")
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(18.dp))
-            }
-        }
+            },
+            onDismiss = { showOwnerSettings = false }
+        )
     }
 
     // Room Switcher / Create Room Sheet
@@ -882,11 +853,7 @@ fun VoiceRoomScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "الغرف الصوتية المتاحة",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimaryWhite
-                    )
+                    Text("الغرف الصوتية المتاحة", style = MaterialTheme.typography.titleLarge, color = TextPrimaryWhite)
                     Button(
                         onClick = {
                             showRoomSwitcher = false
@@ -918,7 +885,7 @@ fun VoiceRoomScreen(
                         ) {
                             Column {
                                 Text(room.title, style = MaterialTheme.typography.titleMedium, color = TextPrimaryWhite)
-                                Text("المضيف: ${room.hostName}", style = MaterialTheme.typography.bodyMedium, color = TextSecondaryLavender)
+                                Text("المالك: ${room.hostName}", style = MaterialTheme.typography.bodyMedium, color = TextSecondaryLavender)
                             }
                             Text("🎧 ${room.listenersCount}", color = EmeraldOnline, fontWeight = FontWeight.Bold)
                         }
@@ -932,25 +899,15 @@ fun VoiceRoomScreen(
     // Create Room Dialog
     if (showCreateRoomDialog) {
         var newTitle by remember { mutableStateOf("") }
-        var newSubtitle by remember { mutableStateOf("أهلاً وسهلاً بالجميع") }
+        var newSubtitle by remember { mutableStateOf("أهلاً وسهلاً بكم") }
         AlertDialog(
             onDismissRequest = { showCreateRoomDialog = false },
             containerColor = DeepVioletSurface,
             title = { Text("إنشاء غرفة صوتية جديدة", color = TextPrimaryWhite) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { newTitle = it },
-                        label = { Text("اسم الغرفة") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = newSubtitle,
-                        onValueChange = { newSubtitle = it },
-                        label = { Text("رسالة الترحيب") },
-                        singleLine = true
-                    )
+                    OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("اسم الغرفة") }, singleLine = true)
+                    OutlinedTextField(value = newSubtitle, onValueChange = { newSubtitle = it }, label = { Text("رسالة الترحيب") }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -962,14 +919,10 @@ fun VoiceRoomScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = DeepSpaceVoid)
-                ) {
-                    Text("إنشاء الآن", fontWeight = FontWeight.Bold)
-                }
+                ) { Text("إنشاء الآن", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateRoomDialog = false }) {
-                    Text("إلغاء", color = TextSecondaryLavender)
-                }
+                TextButton(onClick = { showCreateRoomDialog = false }) { Text("إلغاء", color = TextSecondaryLavender) }
             }
         )
     }
@@ -1015,171 +968,241 @@ fun VoiceRoomScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showInviteDialog = false }) {
-                    Text("إغلاق", color = TextSecondaryLavender)
-                }
+                TextButton(onClick = { showInviteDialog = false }) { Text("إغلاق", color = TextSecondaryLavender) }
             }
         )
     }
 }
 
 @Composable
-private fun SpeakerPedestalSeat(
+private fun GoldWaveformMiniBars() {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(7, 13, 18, 11, 15, 8).forEach { h ->
+            Box(
+                modifier = Modifier
+                    .width(2.4.dp)
+                    .height(h.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.verticalGradient(listOf(BrightGold, AmberGlow)))
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusActionPill(
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+    testTag: String? = null,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    Surface(
+        color = if (highlighted) Color(0xFF33143F) else Color(0xFF190A36),
+        shape = RoundedCornerShape(18.dp),
+        modifier = (if (testTag != null) modifier.testTag(testTag) else modifier)
+            .border(
+                1.dp,
+                if (highlighted) CrimsonDanger.copy(alpha = 0.7f) else CardBorderViolet.copy(alpha = 0.7f),
+                RoundedCornerShape(18.dp)
+            )
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun VoiceMicGridSlot(
     name: String,
+    isOwnerSlot: Boolean,
     isOccupied: Boolean,
-    isHost: Boolean,
     isMuted: Boolean,
+    isLocked: Boolean,
+    isModerator: Boolean,
+    haloAlpha: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable { onClick() }
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 2.dp, vertical = 2.dp)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (isHost) {
-                SawtnaCrownMicEmblem(size = 64.dp, glowRing = true)
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(50.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isOccupied) CardVioletSurface else CardVioletSurface.copy(alpha = 0.45f)
+        Box(contentAlignment = Alignment.TopCenter) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(top = if (isOwnerSlot) 10.dp else 4.dp)
+                    .size(if (isOwnerSlot) 62.dp else 56.dp)
+            ) {
+                // Soft golden outer halo for Room Owner
+                if (isOwnerSlot) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(
+                                    BrightGold.copy(alpha = 0.36f * haloAlpha),
+                                    AmberGlow.copy(alpha = 0.12f),
+                                    Color.Transparent
+                                )
+                            ),
+                            radius = size.minDimension * 0.62f
                         )
-                        .border(
-                            width = 1.8.dp,
-                            color = if (isOccupied) NeonViolet else CardBorderViolet.copy(alpha = 0.5f),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
+                    }
+                }
+                // Dashed or glowing solid ring matching screenshot
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = if (isOwnerSlot) {
+                        Stroke(width = 2.4.dp.toPx())
+                    } else {
+                        Stroke(
+                            width = 1.6.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 6f), 0f)
+                        )
+                    }
+                    drawCircle(
+                        color = if (isOwnerSlot) BrightGold else RoyalGold.copy(alpha = if (isOccupied) 0.9f else 0.65f),
+                        radius = size.minDimension * 0.45f,
+                        style = stroke
+                    )
+                    drawCircle(
+                        color = Color(0xFF170933).copy(alpha = 0.92f),
+                        radius = size.minDimension * 0.43f
+                    )
+                }
+                Icon(
+                    imageVector = when {
+                        isLocked && !isOccupied -> Icons.Filled.Lock
+                        isMuted -> Icons.Filled.MicOff
+                        else -> Icons.Filled.Mic
+                    },
+                    contentDescription = name,
+                    tint = when {
+                        isLocked && !isOccupied -> TextSecondaryLavender
+                        isMuted -> CrimsonDanger
+                        else -> BrightGold
+                    },
+                    modifier = Modifier.size(if (isOwnerSlot) 28.dp else 24.dp)
+                )
+            }
+            if (isOwnerSlot) {
+                Text(
+                    text = "👑",
+                    fontSize = 18.sp,
+                    modifier = Modifier.offset(y = (-2).dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        if (isOccupied) {
+            Surface(
+                color = if (isOwnerSlot) Color(0xFF32135E) else Color(0xFF210E44),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .border(
+                        1.dp,
+                        if (isOwnerSlot) NeonViolet else CardBorderViolet.copy(alpha = 0.8f),
+                        RoundedCornerShape(14.dp)
+                    )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
-                        contentDescription = name,
-                        tint = if (isOccupied) TextPrimaryWhite else TextSecondaryLavender.copy(alpha = 0.5f),
-                        modifier = Modifier.size(22.dp)
+                    if (isOwnerSlot || isModerator) {
+                        Box(
+                            modifier = Modifier
+                                .size(13.dp)
+                                .clip(CircleShape)
+                                .background(NeonViolet),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Star, contentDescription = null, tint = TextPrimaryWhite, modifier = Modifier.size(9.dp))
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = name,
+                        color = TextPrimaryWhite,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            if (isOccupied) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .size(13.dp)
-                        .clip(CircleShape)
-                        .background(if (isMuted) CrimsonDanger else EmeraldOnline)
-                        .border(1.5.dp, DeepSpaceVoid, CircleShape)
-                )
-            }
+        } else {
+            Text(
+                text = name,
+                color = TextSecondaryLavender,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        if (isHost) {
-            Surface(
-                color = RoyalGold,
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(
-                    text = "المضيف",
-                    color = DeepSpaceVoid,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(2.dp))
-        }
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isHost) BrightGold else TextPrimaryWhite,
-            fontWeight = if (isHost) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
 @Composable
-private fun RoomMessageRow(msg: RoomMessage) {
+private fun RoomFeedPillRow(msg: RoomMessage) {
+    val isSystem = msg.messageType == "system"
     val isGift = msg.messageType == "gift"
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
-    ) {
-        UserAvatarBadge(
-            name = msg.senderName,
-            avatarKey = msg.senderAvatar,
-            size = 38.dp,
-            showCrown = msg.senderCrown
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Surface(
-            color = if (isGift) Color(0xFF331B4D) else CardVioletSurface.copy(alpha = 0.86f),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .border(
-                    width = 1.dp,
-                    color = if (isGift) BrightGold.copy(alpha = 0.7f) else CardBorderViolet.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(18.dp)
-                )
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(
-                    text = if (msg.senderCrown) "👑 ${msg.senderName}" else msg.senderName,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isGift) BrightGold else Color(0xFF7DD3FC),
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = msg.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = TextPrimaryWhite,
-                    fontSize = 14.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoomActionChip(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
     Surface(
-        color = CardVioletSurface,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-            .border(1.dp, CardBorderViolet.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
+        color = if (isGift) Color(0xFF2B1348).copy(alpha = 0.9f) else Color(0xFF170A31).copy(alpha = 0.88f),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = when {
+                    isGift -> BrightGold.copy(alpha = 0.65f)
+                    else -> CardBorderViolet.copy(alpha = 0.45f)
+                },
+                shape = RoundedCornerShape(18.dp)
+            )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
+            if (isSystem) {
+                Icon(
+                    imageVector = Icons.Filled.Campaign,
+                    contentDescription = null,
+                    tint = NeonViolet,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                UserAvatarBadge(
+                    name = msg.senderName,
+                    avatarKey = msg.senderAvatar,
+                    size = 28.dp,
+                    showCrown = msg.senderCrown
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextPrimaryWhite,
-                fontWeight = FontWeight.Bold
+                text = if (isSystem) msg.text else "${msg.senderName}: ${msg.text}",
+                color = if (isGift) BrightGold else TextSecondaryLavender,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

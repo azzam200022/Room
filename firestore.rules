@@ -68,12 +68,31 @@ service cloud.firestore {
              data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
              data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 100 &&
+             (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 180)) &&
              data.visibility in ['public', 'private'] &&
              data.verified is bool &&
              data.level is int && data.level >= 1 && data.level <= 100 &&
              data.listenersCount is int && data.listenersCount >= 0 && data.listenersCount <= 100000 &&
              data.viewsCount is int && data.viewsCount >= 0 && data.viewsCount <= 10000000 &&
              data.hostMicMuted is bool &&
+             (!('muteAll' in data) || data.muteAll is bool) &&
+             (!('seatsLocked' in data) || data.seatsLocked is bool) &&
+             (!('lockedSeats' in data) || (data.lockedSeats is list && data.lockedSeats.size() <= 8)) &&
+             (!('activeMicCount' in data) || (data.activeMicCount is int && data.activeMicCount >= 4 && data.activeMicCount <= 8)) &&
+             (!('chatEnabled' in data) || data.chatEnabled is bool) &&
+             (!('giftsEnabled' in data) || data.giftsEnabled is bool) &&
+             (!('showJoinLeaveAlerts' in data) || data.showJoinLeaveAlerts is bool) &&
+             (!('moderatorNames' in data) || (data.moderatorNames is list && data.moderatorNames.size() <= 15)) &&
+             (!('adminSharePercent' in data) || (data.adminSharePercent is int && data.adminSharePercent >= 0 && data.adminSharePercent <= 100)) &&
+             (!('recipientSharePercent' in data) || (data.recipientSharePercent is int && data.recipientSharePercent >= 0 && data.recipientSharePercent <= 100)) &&
+             (!('ownerSharePercent' in data) || (data.ownerSharePercent is int && data.ownerSharePercent >= 0 && data.ownerSharePercent <= 100)) &&
+             (!('adminSharePercent' in data) || !('recipientSharePercent' in data) || !('ownerSharePercent' in data) ||
+              (data.adminSharePercent + data.recipientSharePercent + data.ownerSharePercent == 100)) &&
+             (!('totalGiftCoins' in data) || (data.totalGiftCoins is int && data.totalGiftCoins >= 0)) &&
+             (!('adminEarnedCoins' in data) || (data.adminEarnedCoins is int && data.adminEarnedCoins >= 0)) &&
+             (!('recipientEarnedCoins' in data) || (data.recipientEarnedCoins is int && data.recipientEarnedCoins >= 0)) &&
+             (!('ownerEarnedCoins' in data) || (data.ownerEarnedCoins is int && data.ownerEarnedCoins >= 0)) &&
+             (!('claimableOwnerCoins' in data) || (data.claimableOwnerCoins is int && data.claimableOwnerCoins >= 0)) &&
              data.memberUids is list && data.memberUids.size() <= 50 &&
              (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
              data.seatNames is list && data.seatNames.size() <= 8 &&
@@ -98,6 +117,12 @@ service cloud.firestore {
              (!('giftTitle' in data) || (data.giftTitle is string && data.giftTitle.size() >= 1 && data.giftTitle.size() <= 40)) &&
              (!('giftRecipient' in data) || (data.giftRecipient is string && data.giftRecipient.size() >= 1 && data.giftRecipient.size() <= 40)) &&
              (!('giftCoins' in data) || (data.giftCoins is int && data.giftCoins >= 0 && data.giftCoins <= 100000)) &&
+             (!('adminShareCoins' in data) || (data.adminShareCoins is int && data.adminShareCoins >= 0)) &&
+             (!('recipientShareCoins' in data) || (data.recipientShareCoins is int && data.recipientShareCoins >= 0)) &&
+             (!('ownerShareCoins' in data) || (data.ownerShareCoins is int && data.ownerShareCoins >= 0)) &&
+             (!('adminPercent' in data) || (data.adminPercent is int && data.adminPercent >= 0 && data.adminPercent <= 100)) &&
+             (!('recipientPercent' in data) || (data.recipientPercent is int && data.recipientPercent >= 0 && data.recipientPercent <= 100)) &&
+             (!('ownerPercent' in data) || (data.ownerPercent is int && data.ownerPercent >= 0 && data.ownerPercent <= 100)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -232,9 +257,12 @@ service cloud.firestore {
                          'memberUids', 'seatNames', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'hostId', 'hostName', 'title', 'subtitle', 'visibility', 'verified',
-                         'level', 'listenersCount', 'viewsCount', 'hostMicMuted',
-                         'memberUids', 'seatNames', 'lastGiftSender', 'lastGiftName',
+                         'hostId', 'hostName', 'title', 'subtitle', 'announcement', 'visibility', 'verified',
+                         'level', 'listenersCount', 'viewsCount', 'hostMicMuted', 'muteAll', 'seatsLocked',
+                         'lockedSeats', 'activeMicCount', 'chatEnabled', 'giftsEnabled', 'showJoinLeaveAlerts',
+                         'moderatorNames', 'adminSharePercent', 'recipientSharePercent', 'ownerSharePercent',
+                         'totalGiftCoins', 'adminEarnedCoins', 'recipientEarnedCoins', 'ownerEarnedCoins',
+                         'claimableOwnerCoins', 'memberUids', 'seatNames', 'lastGiftSender', 'lastGiftName',
                          'lastGiftReceiver', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidRoom(incoming());
@@ -246,13 +274,21 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt && (
                          (existing().hostId == request.auth.uid &&
                           incoming().diff(existing()).affectedKeys().hasOnly([
-                            'title', 'subtitle', 'level', 'listenersCount', 'viewsCount',
-                            'hostMicMuted', 'memberUids', 'seatNames',
+                            'title', 'subtitle', 'announcement', 'visibility', 'level',
+                            'listenersCount', 'viewsCount', 'hostMicMuted', 'muteAll',
+                            'seatsLocked', 'lockedSeats', 'activeMicCount', 'chatEnabled',
+                            'giftsEnabled', 'showJoinLeaveAlerts', 'moderatorNames',
+                            'adminSharePercent', 'recipientSharePercent', 'ownerSharePercent',
+                            'totalGiftCoins', 'adminEarnedCoins', 'recipientEarnedCoins',
+                            'ownerEarnedCoins', 'claimableOwnerCoins',
+                            'memberUids', 'seatNames',
                             'lastGiftSender', 'lastGiftName', 'lastGiftReceiver', 'updatedAt'
                           ])) ||
                          ((existing().visibility == 'public' || request.auth.uid in existing().memberUids) &&
                           incoming().diff(existing()).affectedKeys().hasOnly([
                             'listenersCount', 'viewsCount', 'memberUids', 'seatNames',
+                            'totalGiftCoins', 'adminEarnedCoins', 'recipientEarnedCoins',
+                            'ownerEarnedCoins', 'claimableOwnerCoins',
                             'lastGiftSender', 'lastGiftName', 'lastGiftReceiver', 'updatedAt'
                           ]))
                        );
@@ -279,7 +315,9 @@ service cloud.firestore {
                          incoming().keys().hasOnly([
                            'roomId', 'roomVisibility', 'senderId', 'senderName',
                            'senderAvatar', 'senderCrown', 'messageType', 'text',
-                           'giftKey', 'giftTitle', 'giftRecipient', 'giftCoins', 'createdAt'
+                           'giftKey', 'giftTitle', 'giftRecipient', 'giftCoins',
+                           'adminShareCoins', 'recipientShareCoins', 'ownerShareCoins',
+                           'adminPercent', 'recipientPercent', 'ownerPercent', 'createdAt'
                          ]) &&
                          isValidRoomMessage(incoming()) &&
                          exists(/databases/$(database)/documents/rooms/$(roomId));

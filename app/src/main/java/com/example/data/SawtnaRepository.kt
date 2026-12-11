@@ -239,20 +239,37 @@ class SawtnaRepository(
                 db.collection("rooms").document(mainRoomId).set(
                     mapOf(
                         "hostId" to uid,
-                        "hostName" to "أسد العرب",
-                        "title" to "غرفة الأصدقاء",
+                        "hostName" to "أبو علي",
+                        "title" to "غرفة صوتنا",
                         "subtitle" to "أهلاً وسهلاً بكم",
+                        "announcement" to "مرحباً بكم في غرفة صوتنا، استمتعوا بالجلسة مع أصدقائكم",
                         "visibility" to "public",
                         "verified" to true,
                         "level" to 5L,
-                        "listenersCount" to 112L,
+                        "listenersCount" to 12L,
                         "viewsCount" to 1200L,
                         "hostMicMuted" to false,
+                        "muteAll" to false,
+                        "seatsLocked" to false,
+                        "lockedSeats" to emptyList<Int>(),
+                        "activeMicCount" to 7L,
+                        "chatEnabled" to true,
+                        "giftsEnabled" to true,
+                        "showJoinLeaveAlerts" to true,
+                        "moderatorNames" to listOf("سارة"),
+                        "adminSharePercent" to 20L,
+                        "recipientSharePercent" to 50L,
+                        "ownerSharePercent" to 30L,
+                        "totalGiftCoins" to 0L,
+                        "adminEarnedCoins" to 0L,
+                        "recipientEarnedCoins" to 0L,
+                        "ownerEarnedCoins" to 0L,
+                        "claimableOwnerCoins" to 0L,
                         "memberUids" to listOf(uid),
-                        "seatNames" to listOf("محمود", "علي", "أسد العرب", "سارة", "أحمد"),
+                        "seatNames" to listOf("أبو علي", "سارة", "محمد", "", "", "", ""),
                         "lastGiftSender" to "أحمد",
-                        "lastGiftName" to "وردة",
-                        "lastGiftReceiver" to "أسد العرب",
+                        "lastGiftName" to "وردة جميلة",
+                        "lastGiftReceiver" to "أبو علي",
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -263,48 +280,33 @@ class SawtnaRepository(
                         "roomId" to mainRoomId,
                         "roomVisibility" to "public",
                         "senderId" to uid,
-                        "senderName" to "أحمد",
-                        "senderAvatar" to "avatar_lion",
-                        "senderCrown" to false,
-                        "messageType" to "gift",
-                        "text" to "أرسل وردة لـ أسد العرب",
-                        "giftKey" to "rose",
-                        "giftTitle" to "وردة",
-                        "giftRecipient" to "أسد العرب",
-                        "giftCoins" to 25L,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    ),
-                    mapOf(
-                        "roomId" to mainRoomId,
-                        "roomVisibility" to "public",
-                        "senderId" to uid,
                         "senderName" to "سارة",
                         "senderAvatar" to "avatar_woman_1",
                         "senderCrown" to true,
-                        "messageType" to "chat",
-                        "text" to "ما شاء الله غرفة رائعة",
+                        "messageType" to "system",
+                        "text" to "تم إلقاء وضعك بواسطة سارة",
                         "createdAt" to FieldValue.serverTimestamp()
                     ),
                     mapOf(
                         "roomId" to mainRoomId,
                         "roomVisibility" to "public",
                         "senderId" to uid,
-                        "senderName" to "علي",
+                        "senderName" to "خالد",
+                        "senderAvatar" to "avatar_lion",
+                        "senderCrown" to false,
+                        "messageType" to "system",
+                        "text" to "انضم خالد إلى الغرفة",
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ),
+                    mapOf(
+                        "roomId" to mainRoomId,
+                        "roomVisibility" to "public",
+                        "senderId" to uid,
+                        "senderName" to "أحمد",
                         "senderAvatar" to "avatar_man_1",
                         "senderCrown" to false,
-                        "messageType" to "chat",
-                        "text" to "أهلاً بالجميع",
-                        "createdAt" to FieldValue.serverTimestamp()
-                    ),
-                    mapOf(
-                        "roomId" to mainRoomId,
-                        "roomVisibility" to "public",
-                        "senderId" to uid,
-                        "senderName" to "محمود",
-                        "senderAvatar" to "avatar_man_2",
-                        "senderCrown" to false,
-                        "messageType" to "chat",
-                        "text" to "أين الأصدقاء؟ 😊",
+                        "messageType" to "system",
+                        "text" to "غادر أحمد من الغرفة",
                         "createdAt" to FieldValue.serverTimestamp()
                     )
                 )
@@ -385,10 +387,19 @@ class SawtnaRepository(
         gift: GiftDefinition,
         recipientName: String,
         currentCoins: Long
-    ): Result<Unit> {
+    ): Result<GiftSplitBreakdown> {
         val path = "rooms/${room.id}/messages"
         return try {
             val uid = requireUserId()
+            if (!room.giftsEnabled && room.hostId != uid) {
+                return Result.failure(IllegalStateException("أغلق مالك الروم إرسال الهدايا مؤقتاً"))
+            }
+            val split = calculateGiftSplit(
+                totalCoins = gift.coinsPrice,
+                adminSharePercent = room.adminSharePercent,
+                recipientSharePercent = room.recipientSharePercent,
+                ownerSharePercent = room.ownerSharePercent
+            )
             val msgRef = db.collection("rooms").document(room.id).collection("messages").document()
             val giftPayload = mapOf(
                 "roomId" to room.id,
@@ -398,21 +409,32 @@ class SawtnaRepository(
                 "senderAvatar" to senderAvatar,
                 "senderCrown" to true,
                 "messageType" to "gift",
-                "text" to "أرسل ${gift.name} لـ $recipientName",
+                "text" to "أرسل ${gift.name} لـ $recipientName (المدير ${split.adminCoins} • المستلم ${split.recipientCoins} • المالك ${split.ownerCoins})",
                 "giftKey" to gift.key,
                 "giftTitle" to gift.name,
                 "giftRecipient" to recipientName.take(36),
                 "giftCoins" to gift.coinsPrice,
+                "adminShareCoins" to split.adminCoins,
+                "recipientShareCoins" to split.recipientCoins,
+                "ownerShareCoins" to split.ownerCoins,
+                "adminPercent" to split.adminPercent,
+                "recipientPercent" to split.recipientPercent,
+                "ownerPercent" to split.ownerPercent,
                 "createdAt" to FieldValue.serverTimestamp()
             )
             msgRef.set(giftPayload).await()
 
-            // Update room banner metadata
+            // Update room banner metadata and 3-way gift split ledger
             db.collection("rooms").document(room.id).update(
                 mapOf(
                     "lastGiftSender" to senderName.take(36),
                     "lastGiftName" to gift.name,
                     "lastGiftReceiver" to recipientName.take(36),
+                    "totalGiftCoins" to FieldValue.increment(split.totalCoins),
+                    "adminEarnedCoins" to FieldValue.increment(split.adminCoins),
+                    "recipientEarnedCoins" to FieldValue.increment(split.recipientCoins),
+                    "ownerEarnedCoins" to FieldValue.increment(split.ownerCoins),
+                    "claimableOwnerCoins" to FieldValue.increment(split.ownerCoins),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -428,7 +450,7 @@ class SawtnaRepository(
                 )
             ).await()
 
-            Result.success(Unit)
+            Result.success(split)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -453,14 +475,31 @@ class SawtnaRepository(
                 "hostName" to hostName.take(36).ifBlank { "مضيف" },
                 "title" to cleanTitle,
                 "subtitle" to cleanSubtitle,
+                "announcement" to "مرحباً بكم في $cleanTitle، استمتعوا بالجلسة مع أصدقائكم",
                 "visibility" to "public",
                 "verified" to true,
                 "level" to 1L,
                 "listenersCount" to 1L,
                 "viewsCount" to 1L,
                 "hostMicMuted" to false,
+                "muteAll" to false,
+                "seatsLocked" to false,
+                "lockedSeats" to emptyList<Int>(),
+                "activeMicCount" to 7L,
+                "chatEnabled" to true,
+                "giftsEnabled" to true,
+                "showJoinLeaveAlerts" to true,
+                "moderatorNames" to emptyList<String>(),
+                "adminSharePercent" to 20L,
+                "recipientSharePercent" to 50L,
+                "ownerSharePercent" to 30L,
+                "totalGiftCoins" to 0L,
+                "adminEarnedCoins" to 0L,
+                "recipientEarnedCoins" to 0L,
+                "ownerEarnedCoins" to 0L,
+                "claimableOwnerCoins" to 0L,
                 "memberUids" to listOf(uid),
-                "seatNames" to listOf("", "", hostName.take(20), "", ""),
+                "seatNames" to listOf(hostName.take(20), "", "", "", "", "", ""),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -480,11 +519,16 @@ class SawtnaRepository(
         displayName: String
     ): Result<Unit> {
         return try {
-            requireUserId()
+            val uid = requireUserId()
+            val isOwner = room.hostId == uid
+            if (seatIndex !in 0 until 7) return Result.success(Unit)
             val currentSeats = room.seatNames.toMutableList()
-            while (currentSeats.size < 5) currentSeats.add("")
-            if (seatIndex !in 0 until 5) return Result.success(Unit)
-            currentSeats[seatIndex] = if (currentSeats[seatIndex] == displayName) "" else displayName.take(20)
+            while (currentSeats.size < 7) currentSeats.add("")
+            val isCurrentlySittingHere = currentSeats[seatIndex] == displayName
+            if (!isOwner && !isCurrentlySittingHere && (room.seatsLocked || seatIndex in room.lockedSeats)) {
+                return Result.failure(IllegalStateException("هذا المايك مقفل بواسطة مالك الروم 🔒"))
+            }
+            currentSeats[seatIndex] = if (isCurrentlySittingHere) "" else displayName.take(20)
             db.collection("rooms").document(room.id).update(
                 mapOf(
                     "seatNames" to currentSeats,
@@ -511,6 +555,175 @@ class SawtnaRepository(
                 )
             ).await()
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "rooms/${room.id}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleRoomMuteAll(room: VoiceRoom): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            if (room.hostId != uid) {
+                return Result.failure(IllegalStateException("كتم جميع المايكات متاح لمالك الروم فقط"))
+            }
+            val nextMute = !room.muteAll
+            db.collection("rooms").document(room.id).update(
+                mapOf(
+                    "muteAll" to nextMute,
+                    "hostMicMuted" to nextMute,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "rooms/${room.id}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleSeatLock(room: VoiceRoom, seatIndex: Int): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            if (room.hostId != uid) {
+                return Result.failure(IllegalStateException("قفل المقاعد متاح لمالك الروم فقط"))
+            }
+            val nextLocked = room.lockedSeats.toMutableList()
+            if (seatIndex in nextLocked) {
+                nextLocked.removeAll { it == seatIndex }
+            } else if (seatIndex in 1 until 7) {
+                nextLocked.add(seatIndex)
+            }
+            db.collection("rooms").document(room.id).update(
+                mapOf(
+                    "lockedSeats" to nextLocked.sorted(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "rooms/${room.id}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearSeat(room: VoiceRoom, seatIndex: Int): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            if (room.hostId != uid) {
+                return Result.failure(IllegalStateException("إخلاء المقاعد متاح لمالك الروم فقط"))
+            }
+            if (seatIndex !in 1 until 7) return Result.success(Unit)
+            val updatedSeats = room.seatNames.toMutableList()
+            while (updatedSeats.size < 7) updatedSeats.add("")
+            updatedSeats[seatIndex] = ""
+            db.collection("rooms").document(room.id).update(
+                mapOf(
+                    "seatNames" to updatedSeats,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "rooms/${room.id}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateRoomOwnerSettings(
+        room: VoiceRoom,
+        title: String,
+        subtitle: String,
+        announcement: String,
+        visibility: String,
+        muteAll: Boolean,
+        seatsLocked: Boolean,
+        activeMicCount: Long,
+        chatEnabled: Boolean,
+        giftsEnabled: Boolean,
+        showJoinLeaveAlerts: Boolean,
+        moderatorNames: List<String>,
+        adminSharePercent: Long,
+        recipientSharePercent: Long,
+        ownerSharePercent: Long
+    ): Result<Unit> {
+        val cleanTitle = title.trim().take(55)
+        if (cleanTitle.isEmpty()) return Result.failure(IllegalArgumentException("اسم الغرفة مطلوب"))
+        if (adminSharePercent + recipientSharePercent + ownerSharePercent != 100L) {
+            return Result.failure(IllegalArgumentException("يجب أن يكون مجموع نسب تقسيم الهدايا 100%"))
+        }
+        return try {
+            val uid = requireUserId()
+            if (room.hostId != uid) {
+                return Result.failure(IllegalStateException("تعديل هذه الإعدادات متاح لمالك الروم فقط"))
+            }
+            val cleanSubtitle = subtitle.trim().take(90).ifBlank { "أهلاً وسهلاً بكم" }
+            val cleanAnnouncement = announcement.trim().take(160).ifBlank {
+                "مرحباً بكم في $cleanTitle، استمتعوا بالجلسة مع أصدقائكم"
+            }
+            val cleanVis = if (visibility == "private") "private" else "public"
+            val cleanMods = moderatorNames.map { it.trim().take(36) }.filter { it.isNotEmpty() }.distinct().take(12)
+
+            db.collection("rooms").document(room.id).update(
+                mapOf(
+                    "title" to cleanTitle,
+                    "subtitle" to cleanSubtitle,
+                    "announcement" to cleanAnnouncement,
+                    "visibility" to cleanVis,
+                    "muteAll" to muteAll,
+                    "hostMicMuted" to muteAll,
+                    "seatsLocked" to seatsLocked,
+                    "activeMicCount" to activeMicCount.coerceIn(4L, 7L),
+                    "chatEnabled" to chatEnabled,
+                    "giftsEnabled" to giftsEnabled,
+                    "showJoinLeaveAlerts" to showJoinLeaveAlerts,
+                    "moderatorNames" to cleanMods,
+                    "adminSharePercent" to adminSharePercent.coerceIn(0L, 100L),
+                    "recipientSharePercent" to recipientSharePercent.coerceIn(0L, 100L),
+                    "ownerSharePercent" to ownerSharePercent.coerceIn(0L, 100L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "rooms/${room.id}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimRoomOwnerEarnings(room: VoiceRoom): Result<Long> {
+        return try {
+            val uid = requireUserId()
+            if (room.hostId != uid) {
+                return Result.failure(IllegalStateException("تحصيل أرباح الروم متاح لمالك الروم فقط"))
+            }
+            val claimable = room.claimableOwnerCoins
+            if (claimable <= 0L) {
+                return Result.failure(IllegalStateException("لا توجد أرباح متاحة للتحصيل حالياً"))
+            }
+            db.collection("rooms").document(room.id).update(
+                mapOf(
+                    "claimableOwnerCoins" to 0L,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "coins" to FieldValue.increment(claimable),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(claimable)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

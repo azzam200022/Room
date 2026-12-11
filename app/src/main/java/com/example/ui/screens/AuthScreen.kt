@@ -202,8 +202,9 @@ fun AuthScreen(
                                 errorMessage = msg
                             },
                             scope = scope,
-                            onAuthCancelled = {
+                            onAuthCancelled = { cancelMsg ->
                                 isButtonLoading = false
+                                errorMessage = cancelMsg
                             }
                         )
                     },
